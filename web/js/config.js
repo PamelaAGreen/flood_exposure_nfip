@@ -26,55 +26,81 @@ const COLORS = {
 };
 
 const CONFIG = {
-  // The page's own text. The index.html text is the same, for a browser
-  // that has not run the script. unit: what one reporting unit is called.
-  page: {
-    title: 'Flood exposure and flood insurance by town',
-    heading: 'Flood exposure and flood insurance by town',
-    subtitle: 'Worked example: Rhode Island',
-    mapLabel: 'Map of flood exposure and flood insurance by town',
-  },
-  unit: { one: 'town', many: 'towns' },
+  // What one reporting unit is called. Change it here for another area: every
+  // text below uses {unit}, {units}, {Unit} or {Units} for it.
+  unit: { one: 'town/city', many: 'towns/cities' },
 
-  // view stay as they are. Each style's layers are shown or hidden by mode and,
-  // in Auto, by zoom.
-  //   styles           the two style URLs
-  //   autoSwitchZoom   Auto shows Light below this zoom and Streets from it
-  //   options          the radio buttons; the first is the default (defaultId)
-  //   hint             text under the radio buttons; {zoom} is autoSwitchZoom
+  // The page's own text. The index.html text is the same without the noun, for
+  // a browser that has not run the script.
+  page: {
+    title: 'Flood exposure and flood insurance by {unit}',
+    heading: 'Flood exposure and flood insurance by {unit}',
+    subtitle: 'Worked example: Rhode Island',
+    mapLabel: 'Map of flood exposure and flood insurance by {unit}',
+  },
+
+  // Panel headings
+  text: {
+    legend: 'Legend',
+    layers: 'Layers',
+    selection: 'Selection',
+    band: 'Flood band',
+    measure: 'Measure',
+    bandHelp: 'About the flood bands',
+    legendHelp: 'About these colors',
+    anyAmount: 'Any amount',
+  },
+
+  // Basemaps: one street basemap, with a switch to the detailed style when
+  // zoomed in, and imagery. The two street styles share their sources, so each
+  // style's layers are shown or hidden by choice and by zoom.
+  //   styles           light: OpenFreeMap Positron; streets: OpenFreeMap Liberty
+  //   detailZoom       where the "Detailed streets" switch turns itself on (zooming
+  //                    in) and off (zooming out). Between crossings it stays as
+  //                    the viewer sets it, at any zoom.
+  //   options          the radio buttons; defaultId is chosen at first
+  //   detail           the switch under the street basemap
+  //   help             the "?" beside the heading
   //   hideLayers       basemap layers (by their name in the styles) that are hidden
   //                    in every mode. The styles draw OpenStreetMap's buildings,
   //                    which are patchy (mapped in some areas, missing in others),
   //                    so with the Building outlines overlay off they would look like
   //                    our data. Buildings come only from the overlay.
-  //   storageKey       where the choice is remembered (localStorage)
+  //   hideWater        kinds of water (the tiles' class) left out of both styles'
+  //                    water fill. Backyard swimming pools would look like our data
+  //                    beside the houses; lakes, ponds, rivers and the sea stay.
+  //   storageKey       where the radio choice is remembered (localStorage)
   //   imagery          USGS Imagery Only (The National Map), raster tiles drawn above
-  //                    the Streets style's land and water fills and below its roads
-  //                    and labels. maxzoom: the service stops at zoom 16 (scale
-  //                    1:9,028; zoom 17 and up return 404) and its zoom 16 tiles
-  //                    are the sharpest it has. The imagery is fully opaque up to
-  //                    maxzoom, fades out by fadeToZoom, and the Streets style
+  //                    Liberty's land and water fills and below its roads and labels,
+  //                    whatever the detail switch says. maxzoom: the service stops
+  //                    at zoom 16 (scale 1:9,028; zoom 17 and up return 404) and its
+  //                    zoom 16 tiles are the sharpest it has. The imagery is fully
+  //                    opaque up to maxzoom, fades out by fadeToZoom, and Liberty
   //                    underneath shows beyond. note: the small label on the map
   //                    while Imagery is chosen ({zoom} is maxzoom).
-  //                    fillOpacity: the town fill opacity while imagery
-  //                    is shown, lower than choropleth.fillOpacity.
+  //                    fillOpacity: the unit fill opacity while imagery is shown,
+  //                    lower than choropleth.fillOpacity.
   basemaps: {
     heading: 'Basemap',
     storageKey: 'floodmap.basemap',
-    defaultId: 'auto',
+    defaultId: 'street',
     styles: {
       light:   'https://tiles.openfreemap.org/styles/positron',
       streets: 'https://tiles.openfreemap.org/styles/liberty',
     },
-    autoSwitchZoom: 13,
+    detailZoom: 13,
     hideLayers: ['building', 'building-3d'],
+    hideWater: ['swimming_pool'],
     options: [
-      { id: 'auto',    label: 'Auto' },
-      { id: 'light',   label: 'Light' },
-      { id: 'streets', label: 'Streets' },
-      { id: 'imagery', label: 'Imagery' },
+      { id: 'street',  label: 'Street map' },
+      { id: 'imagery', label: 'USGS Imagery' },
     ],
-    hint: 'Auto shows the Light map zoomed out and Streets from zoom {zoom}, where buildings appear.',
+    detail: { label: 'Detailed streets' },
+    helpLabel: 'About the basemaps',
+    help: [
+      'The default is a light street map (OpenFreeMap Positron) when zoomed out. Detailed streets (OpenFreeMap Liberty, the same OpenStreetMap data drawn in more detail) appear automatically when zoomed in to a {unit}.',
+      'You can turn detailed streets on or off at any scale. Your choice stays until you zoom across that point again. With imagery, the detailed roads and labels are always drawn.',
+    ],
     imagery: {
       tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'],
       tileSize: 256,
@@ -115,8 +141,8 @@ const CONFIG = {
   // as in buildings_<suffix>, buildings_<suffix>_share (configs/_web.yaml).
   bands: [
     { id: 'sfha',   label: '100-year (SFHA)',                    shortLabel: '100-year',        suffix: '100' },
-    { id: 'pct02',  label: 'Additional risk in a 500-year flood', shortLabel: 'Additional risk', suffix: 'add500' },
     { id: 'ext500', label: '500-year',                            shortLabel: '500-year',        suffix: '500' },
+    { id: 'pct02',  label: 'Additional risk in a 500-year flood', shortLabel: 'Additional risk', suffix: 'add500' },
   ],
   defaultBand: 'ext500',
   bandHint: '100-year and 500-year include all buildings within each flood zone. ' +
@@ -138,43 +164,56 @@ const CONFIG = {
   //                  tile); those towns are grey and hatched. {n} is how many.
   //   rank           the order of the ranked list: 'desc' (largest first, the
   //                  default) or 'asc' (smallest, or steepest fall, first)
+  //   shortLabel     optional: the name in the Measure list, where label is too
+  //                  long for it (the legend and ranked list use label)
   //   {since} in a label is the first year of the claims window, from the data.
   metrics: [
-    { id: 'bshare', group: 'exposure', kind: 'band',
-      label: 'Buildings in the zone, share of the town’s buildings',
-      columnTemplate: 'buildings_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
-      note: 'Buildings with any part inside the zone, as a share of all the buildings in the town.' },
-    { id: 'pshare', group: 'exposure', kind: 'band',
-      label: 'People at night in the zone, share of the town’s people',
-      columnTemplate: 'people_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
-      note: 'NSI estimate of people in the structures at 2 AM, as a share of the town’s total.' },
     { id: 'bcount', group: 'exposure', kind: 'band',
-      label: 'Buildings in the zone',
+      label: 'Buildings (total)',
       columnTemplate: 'buildings_{band}', format: 'int', method: 'quantile', zeroIsNone: true,
-      note: 'A count follows the size of the town: big towns look big.' },
+      note: 'Buildings with any part inside the flood zone. A count follows the size of the {unit}.' },
+    { id: 'bshare', group: 'exposure', kind: 'band',
+      label: 'Buildings (%)',
+      columnTemplate: 'buildings_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
+      note: 'Buildings with any part inside the flood zone, as a share of all the buildings in the {unit}.' },
     { id: 'pcount', group: 'exposure', kind: 'band',
-      label: 'People at night in the zone',
+      label: 'People at night (total)',
       columnTemplate: 'people_{band}', format: 'int', method: 'quantile', zeroIsNone: true,
-      note: 'NSI estimate of people in the structures at 2 AM. A count follows the size of the town.' },
+      note: 'NSI estimate of people in the structures at 2 AM. A count follows the size of the {unit}.' },
+    { id: 'pshare', group: 'exposure', kind: 'band',
+      label: 'People at night (%)',
+      columnTemplate: 'people_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
+      note: 'NSI estimate of people in the structures at 2 AM, as a share of the {unit}’s night total.' },
+    { id: 'dcount', group: 'exposure', kind: 'band',
+      label: 'People by day (total)',
+      columnTemplate: 'people_day_{band}', format: 'int', method: 'quantile', zeroIsNone: true,
+      note: 'NSI estimate of people in the structures at 2 PM, at work and school too. A count follows the size of the {unit}.' },
+    { id: 'dshare', group: 'exposure', kind: 'band',
+      label: 'People by day (%)',
+      columnTemplate: 'people_day_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
+      note: 'NSI estimate of people in the structures at 2 PM, at work and school too, as a share of the {unit}’s daytime total.' },
     { id: 'ratio', group: 'insurance', kind: 'single',
       label: 'NFIP policies per 100 buildings in the 100-year zone',
+      shortLabel: 'Policies per 100 buildings (100-year)',
       column: 'policies_per_100_buildings_100', format: 'ratio1', method: 'fixed',
       breaks: [25, 50, 75, 100],
-      labels: ['Under 25', '25 to 50', '50 to 75', '75 to 100', '100 or more: many policies per building, not full coverage'],
-      missing: 'Not shown: fewer than 50 buildings in the 100-year zone ({n} towns)',
-      note: 'A policy is an insured unit, not a building, so a condominium building can have many. This is not the share of buildings insured.' },
+      labels: ['Under 25', '25 to 50', '50 to 75', '75 to 100', '100 or more (not full coverage)'],
+      missing: 'Under 50 buildings in the zone: {n} {units}',
+      note: 'A policy is an insured unit, not a building, so a condominium building can have many: 100 or more means many policies per building, not full coverage. This is not the share of buildings insured. Hatched: fewer than 50 buildings in the 100-year zone.' },
     { id: 'change', group: 'insurance', kind: 'single',
       label: 'Change in policies in force, first date to reference date',
+      shortLabel: 'Change in policies in force',
       column: 'policies_change_pct', format: 'pct1s', method: 'fixed', rank: 'asc',
       breaks: [-50, -10, 10, 30],
       labels: ['Fell by more than 50%', 'Fell by 10% to 50%', 'Within 10% either way', 'Rose by 10% to 30%', 'Rose by more than 30%'],
       palette: ['#e66101', '#fdb863', '#f7f7f7', '#b2abd2', '#5e3c99'],
-      missing: 'Not shown: fewer than 50 policies at the start ({n} towns)',
+      missing: 'Not shown: fewer than 50 policies at the start ({n} {units})',
       note: 'Policies in force on {ref_date} against {first_date}. Orange: fewer policies. Purple: more.' },
     { id: 'paid', group: 'insurance', kind: 'single',
       label: 'Paid on flood claims since {since}, per building',
+      shortLabel: 'Claims paid per building since {since}',
       column: 'paid_since_per_building', format: 'usd', method: 'quantile', zeroIsNone: true,
-      note: 'Dollars paid since {since} divided by all the buildings in the town. As paid, not adjusted for inflation. One storm can dominate a town.' },
+      note: 'Dollars paid since {since} divided by all the buildings in the {unit}. As paid, not adjusted for inflation. One storm can dominate a {unit}.' },
   ],
   defaultMetric: 'bshare',
   groups: { exposure: 'Flood exposure (follows the flood band)', insurance: 'Flood insurance and claims' },
@@ -212,66 +251,65 @@ const CONFIG = {
     legend: 'Area of interest',
   },
 
-  // Town panel: click a town to open it. It sits at the top of the controls
-  // column on a wide screen and is a bottom sheet on a phone (phoneMedia is the
-  // same width as the @media rule in css/style.css). Numbers come from the
-  // town's own tile attributes (towns.pmtiles). {band} in a text is replaced by
-  // the label of the band chosen on the map; {ref_date}, {first_date} and
+  // Details panel: click a unit to open it. It takes the ranked list's place
+  // on a wide screen and is a bottom sheet on a phone (phoneMedia is the same
+  // width as the @media rule in css/style.css). Numbers come from the unit's
+  // own tile attributes (towns.pmtiles). {band} in a text is replaced by the
+  // label of the band chosen on the map; {ref_date}, {first_date} and
   // {since_year} by the dates in the not-assigned file.
   townPanel: {
     phoneMedia: '(max-width: 720px)',
-    emptyHint: 'Click a town on the map, or pick one from the ranked list, to see its flood exposure and insurance.',
+    backText: '← Ranked list',
     closeText: '×',
-    closeLabel: 'Close town details',
-    selection: { color: '#1d2733', width: 3.2, opacity: 0.95 },   // outline of the selected town
+    closeLabel: 'Close details',
+    selection: { color: '#1d2733', width: 3.2, opacity: 0.95 },   // outline of the selected unit
     // unit_kind -> a line under the name (government units need none)
     kindNotes: {
       statistical: 'A statistical area, not a government.',
       administrative: 'An administrative area.',
       other: 'Not a municipal government.',
     },
+    tabsLabel: 'Details',
 
-    // Facts about the whole town, in order. format: int | usd.
-    facts: [
-      { label: 'Buildings', column: 'buildings_all', format: 'int' },
-      { label: 'People at night', column: 'people_all', format: 'int' },
-      { label: 'Structure value', column: 'value_all', format: 'usd' },
-    ],
+    // The line under the name: the whole unit's buildings and structure value.
+    // {buildings} and {value} are replaced (value in billions from $1B, else millions).
+    totals: '{buildings} buildings · {value} value',
 
-    // Table of the three bands. A row is a band; each column is a measure
-    // (columns <measure>_100, <measure>_add500, <measure>_500).
-    bands: {
-      heading: 'Flood exposure',
-      caption: 'Buildings, homes, structure value and people in each flood band',
-      bandColumn: 'Band',
-      rowHint: 'Select a band to show it on the map.',
-      columns: [
-        { label: 'Buildings', measure: 'buildings', format: 'int' },
-        { label: 'Homes', measure: 'res_buildings', format: 'int' },
-        { label: 'Value', measure: 'value', format: 'usd' },
-        { label: 'People', measure: 'people', format: 'int' },
-      ],
-    },
-
-    // The selected band as a share of the town (the *_share columns)
-    shares: {
-      heading: 'In the {band}, as a share of the town',
+    // The exposure table. A row is a measure, a column a flood band. Columns
+    // <measure>_100, _500, _add500; share: also <measure>_<band>_share, printed
+    // under the number. sub: a subset of the row above, indented. format usdRow: one unit across the row, billions if any
+    // value in it is $1B or more, otherwise millions.
+    exposure: {
+      tab: 'Exposure',
+      caption: 'Buildings, residential buildings, structure value and people in each flood band',
+      measureColumn: 'Measure',
+      bandHeadings: { sfha: '100-yr', ext500: '500-yr', pct02: 'Addl' },
       rows: [
-        { label: 'Buildings', measure: 'buildings', total: 'buildings_all', format: 'int' },
-        { label: 'People at night', measure: 'people', total: 'people_all', format: 'int' },
-        { label: 'Structure value', measure: 'value', total: 'value_all', format: 'usd' },
+        { label: 'Buildings', measure: 'buildings', format: 'int', share: true },
+        { label: 'Residential only', measure: 'res_buildings', format: 'int', sub: true },
+        { label: 'Value', measure: 'value', format: 'usdRow', share: true },
+        { label: 'People, night', measure: 'people', format: 'int', share: true },
+        { label: 'People, day', measure: 'people_day', format: 'int', share: true },
+        { label: '65+, night', measure: 'people_o65', format: 'int' },
       ],
-      over65: { label: 'People 65 and over at night', measure: 'people_o65', format: 'int' },
-      none: 'Not available',
-      note: 'Buildings are counted if any part of the outline touches the zone. People are modeled 2 AM estimates and value is a modeled estimate, not an assessed value.',
+      legend: 'Shaded: the band on the map. % = share of the {unit}.',
+      helpLabel: 'About these numbers',
+      help: [
+        'Select a column heading to show that band on the map.',
+        'Each % is the share of the {unit}’s own total, all flood bands and outside them.',
+        'Buildings are counted if any part of the outline touches the zone. People are modeled 2 AM (night) and 2 PM (day) estimates, and value is a modeled estimate, not an assessed value.',
+      ],
     },
 
-    // Further sections, in order. rows(p, f, x) returns [[label, text]]:
-    // p the town's attributes; f the formatters (int, usd, pct1, pct1s,
-    // ratio1); x { refDate, firstDate, sinceYear } as short texts (the dates
-    // are 'the reference date' and so on until the file has loaded).
+    // The other tabs, in order. rows(p, f, x) returns [[label, text]]: p the
+    // unit's attributes; f the formatters (int, usd, pct1, pct1s, ratio1); x
+    // { refDate, firstDate, sinceYear } as short texts (the dates are 'the
+    // reference date' and so on until the file has loaded). notes open from the
+    // "?" beside the heading. money: the tab's dollar totals, which share one
+    // unit (f.usd: billions if any is $1B or more, otherwise millions, two
+    // decimals); f.usdWhole is whole dollars, for amounts per building.
     sections: [
-      { heading: 'Flood insurance: NFIP policies in force',
+      { tab: 'Insurance', heading: 'NFIP policies in force', helpLabel: 'About the policy numbers',
         rows(p, f, x) {
           const has = (v) => v !== undefined && v !== null && v !== '';
           const lines = [];
@@ -295,20 +333,21 @@ const CONFIG = {
         },
         notes: [
           'A policy is an insured unit, not a building: a condominium building can have many, and some policies cover only contents or commercial buildings. More than 100 per 100 buildings means many policies per building, not full coverage. This is not the share of buildings insured.',
-          'Policies are placed by census tract and split across the towns by where the buildings are, so town numbers are estimates. The first date may be low by about 1%.',
+          'Policies are placed by census tract and split across the {units} by where the buildings are, so {unit} numbers are estimates. The first date may be low by about 1%.',
         ] },
-      { heading: 'Flood claims',
+      { tab: 'Claims', heading: 'Flood claims', helpLabel: 'About the claim numbers',
+        money: ['paid_all', 'paid_since', 'top_year_paid'],
         rows(p, f, x) {
           const has = (v) => v !== undefined && v !== null && v !== '';
           const lines = [];
           lines.push(['All years', f.int(p.claims_all || 0) + ' claims, ' + f.usd(p.paid_all || 0) + ' paid']);
           lines.push(['Since ' + x.sinceYear, f.int(p.claims_since || 0) + ' claims, ' + f.usd(p.paid_since || 0) + ' paid'
-            + (has(p.paid_since_per_building) ? ' (' + f.usd(p.paid_since_per_building) + ' per building)' : '')]);
+            + (has(p.paid_since_per_building) ? ' (' + f.usdWhole(p.paid_since_per_building) + ' per building)' : '')]);
           lines.push(['Largest year', has(p.top_year) ? Math.round(Number(p.top_year)) + ', ' + f.usd(p.top_year_paid || 0) + ' paid' : 'No claims']);
           return lines;
         },
         notes: [
-          'Dollars are as paid, not adjusted for inflation. One storm can dominate a town. Claims count every filed claim, including those that paid nothing.',
+          'Dollars are as paid, not adjusted for inflation. One storm can dominate a {unit}. Claims count every filed claim, including those that paid nothing.',
         ] },
     ],
   },
@@ -373,24 +412,26 @@ const CONFIG = {
     },
   },
 
-  // Ranked list of towns, under the town panel. It ranks by the measure and
-  // band chosen on the map and is a second way to pick a town: each entry is a
-  // button. {metric}, {band}, {n}, {total}, {name} are replaced.
+  // Ranked list, under Selection. It ranks by the measure and band chosen on
+  // the map and is a second way to pick a unit: each entry is a button.
+  // {metric}, {band}, {n}, {total}, {name} are replaced.
   ranking: {
-    heading: 'Rank towns',
-    intro: 'Ranked by {metric}{band}. Choose a town to open its details.',
-    bandPart: ', {band}',
+    heading: 'Ranked {units}',
+    helpLabel: 'About this list',
+    intro: 'Ranked by {metric}{band}. Choose a {unit} here, or click one on the map, to see its flood exposure and insurance.',
     introAsc: 'Smallest first (the steepest fall).',
-    count: '{n} towns have any in this band.',
-    countFixed: '{n} of {total} towns have a value.',
-    listLabel: 'Towns ranked by {metric}{band}',
-    empty: 'No town has any in this band.',
+    count: '{n} {units} have any in this band.',
+    countFixed: '{n} of {total} {units} have a value.',
+    listLabel: '{Units} ranked by {metric}{band}',
+    empty: 'No {unit} has any in this band.',
     notShown: 'Not shown',
     announce: 'Selected {name}.',
     openOnPhone: false,
-    // Under the list: what could not be placed in a town (see the not-assigned file)
-    notAssigned: 'Not placed in a town: {claims} claims ({paid} paid, all years); {policies_first} policies on {first_date}, {policies_ref} on {ref_date}. These have no shape on the map; see About.',
-    notAssignedFailed: 'The file of records not placed in a town did not load.',
+    // Under the list: what could not be placed in a unit (see the not-assigned file)
+    notAssignedShort: 'Some records are not placed in a {unit}.',
+    notAssignedHelpLabel: 'About the records not placed',
+    notAssigned: 'Not placed in a {unit}: {claims} claims ({paid} paid, all years); {policies_first} policies on {first_date}, {policies_ref} on {ref_date}. These have no shape on the map; see About.',
+    notAssignedFailed: 'The file of records not placed in a {unit} did not load.',
   },
 
 
@@ -407,34 +448,34 @@ const CONFIG = {
     closeLabel: 'Close the About panel',
     sections: [
       { heading: 'What it shows', paragraphs: [
-        'How many buildings, how much structure value and how many people are in each flood zone, town by town (Census county subdivisions), beside how many NFIP flood insurance policies are in force and what flood claims have paid. Click a town, or pick one from the ranked list, to see its numbers.',
+        'How many buildings, how much structure value and how many people are in each flood zone, {unit} by {unit} (Census county subdivisions), beside how many NFIP flood insurance policies are in force and what flood claims have paid. Click a {unit}, or pick one from the ranked list, to see its numbers.',
         'The code behind it works for any area of interest: the area is set in one configuration file, and Rhode Island is the worked example shown here.',
       ] },
       { heading: 'How to read the map', paragraphs: [
         'The three flood bands. 100-year is the FEMA special flood hazard area (a 1 percent chance of flooding in any year). Additional risk is the area outside it that would flood in a 500-year flood (the 0.2 percent annual chance zone, including areas protected by levees). 500-year is the two together.',
-        'Colors. Choose what to color by under Measure. The default is each town’s share of its own buildings, so a large town and a small one can be compared; the count measures follow the size of the town and show where the most buildings or people are. The fill fades out as you zoom in and is gone by zoom 14, leaving the outlines so the buildings and imagery show; zoom out to see it. The three flood bands share one color scale, with breaks taken from the 500-year values, so the same color means the same amount in all three. The insurance and claims measures do not depend on the flood band.',
-        'Hatched towns have no value for the measure shown: fewer than 50 buildings in the 100-year zone for the policy ratio, and fewer than 50 policies at the start for the change in policies. The counts are always in the town panel.',
+        'Colors. Choose what to color by under Measure. The default is each {unit}’s share of its own buildings, so a large one and a small one can be compared; the total measures follow the size of the {unit} and show where the most buildings or people are. People are shown at night and by day; the daytime figures count people at work and school too, so a {unit}’s two shares can differ a lot. The fill fades out as you zoom in and is gone by zoom 14, leaving the outlines so the buildings and imagery show; zoom out to see it. The three flood bands share one color scale, with breaks taken from the 500-year values, so the same color means the same amount in all three. The insurance and claims measures do not depend on the flood band.',
+        'Hatched {units} have no value for the measure shown: fewer than 50 buildings in the 100-year zone for the policy ratio, and fewer than 50 policies at the start for the change in policies. The counts are always in the {unit} details.',
         'Policies per 100 buildings. A policy is an insured unit, not a building: a condominium building can hold many, some policies cover only contents, and some cover commercial buildings. So a ratio of 100 or more means many policies per building, not full coverage. It is not the share of buildings or households insured, and no count of uninsured buildings or people is given. A policy’s zone is the zone it was rated in, not today’s map.',
-        'Town numbers are estimates. The flood insurance data have no street addresses. Policies and claims are located by census block group, and each is split across the towns of its census tract by where the tract’s buildings are. So town figures can be fractional (shown rounded) and are not exact counts.',
-        'Buildings and NSI points. Building outlines (zoom 13 and closer) are colored by the flood band of the outline, using FEMA’s rule: a building is in a flood zone if any part of it touches the zone, however small the overlap. The town numbers count buildings the same way, so they match the outlines. Value and people come from the NSI points linked to those buildings. NSI points (zoom 11 and closer, off by default) mark one spot for each structure, usually inside its building, so a building that only touches a zone at a corner is outside by its point. Grey outlines have no NSI point: they are counted as buildings but add no value or people.',
+        '{Unit} numbers are estimates. The flood insurance data have no street addresses. Policies and claims are located by census block group, and each is split across the {units} of its census tract by where the tract’s buildings are. So {unit} figures can be fractional (shown rounded) and are not exact counts.',
+        'Buildings and NSI points. Building outlines (shown when zoomed in to a neighborhood) are colored by the flood band of the outline, using FEMA’s rule: a building is in a flood zone if any part of it touches the zone, however small the overlap. The {unit} numbers count buildings the same way, so they match the outlines. Value and people come from the NSI points linked to those buildings. NSI points (shown when zoomed in to a {unit}, until the outlines appear) mark one spot for each structure, usually inside its building, so a building that only touches a zone at a corner is outside by its point. Grey outlines have no NSI point: they are counted as buildings but add no value or people.',
       ] },
       { heading: 'Flood insurance and claims', paragraphs: [
         'Source: FEMA, OpenFEMA NFIP Redacted Policies and Redacted Claims (v3), for the area’s state. Policies in force are policy terms in effect on a date: effective on or before it, ending after it, and not cancelled by it, counted by the number of policies each term stands for. The latest date shown is {ref_date}, the last month-end the policy file covers (FEMA’s file runs about six weeks behind). The first date is {first_date}, the first year-end with a full year of earlier terms behind it; it may be low by about 1 percent.',
         'Claims are all claims filed with a loss in the years shown, including those that paid nothing. Dollars are as paid, in the year of the claim, not adjusted for inflation, so years are not comparable. “Since” means since {since_year}. Latitude and longitude in the claims file are rounded to 0.1 degree, so claims cannot be placed from them.',
       ] },
-      { heading: 'Not placed in a town', paragraphs: [
-        'Some policies and claims have a county but not a census tract that could be split across towns (older tract codes, or no block group). They are not spread across towns: they are counted for the county only, and have no shape on the map. Records with no county at all, or in a county outside the area, are in no total (about 1 percent of the claims in Rhode Island).',
-      ], perCounty: '{name}: {claims_all} claims, {paid_all} paid (all years); {policies_first} policies on {first_date}, {policies_ref} on {ref_date}.' },
+      { heading: 'Not placed in a {unit}', paragraphs: [
+        'Some policies and claims have a county but not a census tract that could be split across {units} (older tract codes, or no block group). They are not spread across {units}: they are counted for the county only, and have no shape on the map. Records with no county at all, or in a county outside the area, are in no total (about 1 percent of the claims in Rhode Island).',
+      ], perCounty: '{name}, not assigned to a {unit}: {claims_all} claims, {paid_all} paid (all years); {policies_first} policies on {first_date}, {policies_ref} on {ref_date}.' },
       { heading: 'Data and vintages', paragraphs: [
-        'Structures, value and population: USACE National Structure Inventory (NSI), 2026 release. Value is a modeled depreciated replacement cost without land, not an assessed or market value. Population is a modeled estimate for 2 AM (night) and 2 PM (day), split into under 65 and aged 65 and over; the map uses the night figures.',
+        'Structures, value and population: USACE National Structure Inventory (NSI), 2026 release. Value is a modeled depreciated replacement cost without land, not an assessed or market value. Population is a modeled estimate for 2 AM (night) and 2 PM (day), split into under 65 and aged 65 and over; the map shows both.',
         'Building outlines: USA Structures (FEMA and Oak Ridge National Laboratory). In Rhode Island about 79 percent are mapped from 2025 imagery, and the rest from older imagery, mostly 2011 and 2019, so newer buildings may be missing. Outlines are approximate and can be offset by a few metres from the imagery. Each NSI point is linked to the outline that contains it or, failing that, the nearest one within 20 metres.',
         'Flood zones: FEMA National Flood Hazard Layer, as published when the data was last pulled.',
-        'Towns: US Census Bureau cartographic boundary county subdivisions. They are generalized and clipped to the shoreline, so they are for drawing and for assigning buildings, not for measuring.',
-        'Imagery (under Basemap): USGS Imagery Only from The National Map, built from USDA and USGS orthoimagery. Image dates and detail vary by place. It is shown up to zoom 16, the most detail the service has; beyond that it fades out and the street map shows instead.',
-        'Basemap: OpenFreeMap, OpenMapTiles and OpenStreetMap. Auto (the default) shows the Light map zoomed out and the Streets map from zoom 13, where buildings appear; Light, Streets and Imagery fix the choice at every zoom. Some sources refresh nightly and others by hand (NSI, USA Structures), and these web layers are exported by hand, so they can be older than the sources.',
+        '{Units}: US Census Bureau cartographic boundary county subdivisions. They are generalized and clipped to the shoreline, so they are for drawing and for assigning buildings, not for measuring.',
+        'USGS Imagery (under Basemap): USGS Imagery Only from The National Map, built from USDA and USGS orthoimagery. Image dates and detail vary by place. It is shown up to zoom 16, the most detail the service has; beyond that it fades out and the OpenFreeMap Liberty map shows instead.',
+        'Basemap: OpenFreeMap, OpenMapTiles and OpenStreetMap. The street map is the light OpenFreeMap Positron style when zoomed out; detailed streets (OpenFreeMap Liberty, the same OpenStreetMap data drawn in more detail) appear when zoomed in to a {unit}, and can be turned on or off at any scale. Some sources refresh nightly and others by hand (NSI, USA Structures), and these web layers are exported by hand, so they can be older than the sources.',
       ] },
       { heading: 'Limits', paragraphs: [
-        'These are screening-level estimates, not a vetted risk assessment. The NSI is meant for screening and regional analysis, so read the town totals rather than single structures. Values are not market values and tend to run low, population is modeled from census blocks and leaves out visitors and people outdoors, and mobile homes may be undercounted. Flood zones are regulatory maps, not a forecast of any one storm, and a structure outside the flood bands can still flood. Insurance counts are not a measure of who is protected.',
+        'These are screening-level estimates, not a vetted risk assessment. The NSI is meant for screening and regional analysis, so read the {unit} totals rather than single structures. Values are not market values and tend to run low, population is modeled from census blocks and leaves out visitors and people outdoors, and mobile homes may be undercounted. Flood zones are regulatory maps, not a forecast of any one storm, and a structure outside the flood bands can still flood. Insurance counts are not a measure of who is protected.',
       ], links: [
         { label: 'Limits of the data, in full (08_spatial_joins/README.md on GitHub)',
           url: 'https://github.com/PamelaAGreen/natural_hazard_pipeline/blob/main/08_spatial_joins/README.md#limits-of-the-data' },
@@ -450,11 +491,44 @@ const CONFIG = {
     ],
   },
 
-  // Overlay layers, in drawing order. Each entry is a toggle in the panel.
+  // The "?" beside Layers. {points_scale} and {outlines_scale} are the map
+  // scales at the zooms where those layers switch on, at the area's latitude.
+  layersHelp: {
+    label: 'When layers appear',
+    paragraphs: [
+      'NSI points appear when zoomed in to a {unit} (about {points_scale}) and switch off closer in, at about {outlines_scale}, where the building outlines appear. You can turn the points back on there.',
+      'Building outlines appear when zoomed in to a neighborhood (about {outlines_scale} and closer).',
+      'A switch is greyed out where the view is too far out to draw its layer. Scales are approximate.',
+    ],
+  },
+
+  // The order of the layer switches in the panel (the overlays below are in
+  // drawing order)
+  layerList: ['buildings', 'structures', 'flood_zones'],
+
+  // One color key for building outlines and NSI points, shown while either is
+  // on: a column per overlay id (null: that layer has no such color)
+  colorKey: {
+    heading: 'Colors',
+    columns: [{ overlay: 'buildings', label: 'outline', kind: 'swatch' }, { overlay: 'structures', label: 'point', kind: 'circle' }],
+    rows: [
+      { label: '100-year',        buildings: COLORS.structSfha,        structures: COLORS.structSfha },
+      { label: 'Additional risk', buildings: COLORS.structPct02,       structures: COLORS.structPct02 },
+      { label: 'Outside both',    buildings: COLORS.buildingOutside,   structures: COLORS.structOutside },
+      { label: 'No NSI record',   buildings: COLORS.buildingUnmatched, structures: null },
+    ],
+  },
+
+  // Overlay layers, in drawing order. Each entry is a switch in the panel.
   //   layers         MapLibre layer specs (the source is added for you)
   //   belowLabels    draw under the basemap's place names
   //   aboveSelected  draw above the selected-town outline
-  //   legend         rows shown while the overlay is on (kind: swatch|circle)
+  //   auto           optional: the switch turns itself on at zoom on (and off at
+  //                  zoom off) when the zoom crosses it; between crossings the
+  //                  viewer's choice stays. It is greyed out where the layer has
+  //                  nothing to draw (below its layers' minzoom).
+  //   defaultOn      without auto: whether the layer starts on
+  //   legend         optional: rows shown under the switch while it is on
   //   popup          optional: the name of a popup builder in this file (clicking a
   //                  feature of the overlay's layers opens it)
   overlays: [
@@ -476,15 +550,14 @@ const CONFIG = {
       }],
       legend: [
         { kind: 'swatch', color: COLORS.sfha,  label: '100-year (SFHA)' },
-        { kind: 'swatch', color: COLORS.pct02, label: 'Additional risk in a 500-year flood' },
+        { kind: 'swatch', color: COLORS.pct02, label: 'Additional risk' },
       ],
     },
     {
       id: 'buildings',
-      label: 'Buildings (USA Structures outlines)',
-      note: 'zoom 13 and closer',
+      label: 'Building outlines',
       source: 'buildings',
-      defaultOn: true,
+      auto: { on: 13 },
       belowLabels: true,
       aboveSelected: false,
       popup: 'buildingPopup',
@@ -517,19 +590,12 @@ const CONFIG = {
           },
         },
       ],
-      legend: [
-        { kind: 'swatch', color: COLORS.structSfha,       label: '100-year (SFHA)' },
-        { kind: 'swatch', color: COLORS.structPct02,      label: 'Additional risk in a 500-year flood' },
-        { kind: 'swatch', color: COLORS.buildingOutside,  label: 'Outside both' },
-        { kind: 'swatch', color: COLORS.buildingUnmatched, label: 'No NSI record (any flood band)' },
-      ],
     },
     {
       id: 'structures',
-      label: 'NSI structures (points)',   // used by the toggle, the legend, and any popup text
-      note: 'zoom 11 and closer',
+      label: 'NSI points',   // used by the toggle and the legend
       source: 'structures',
-      defaultOn: false,
+      auto: { on: 11, off: 13 },
       belowLabels: false,
       aboveSelected: true,
       layers: [{
@@ -549,11 +615,6 @@ const CONFIG = {
         },
       }],
       popup: 'structurePopup',
-      legend: [
-        { kind: 'circle', color: COLORS.structSfha,    label: '100-year (SFHA)' },
-        { kind: 'circle', color: COLORS.structPct02,   label: 'Additional risk in a 500-year flood' },
-        { kind: 'circle', color: COLORS.structOutside, label: 'Outside both' },
-      ],
     },
   ],
 };

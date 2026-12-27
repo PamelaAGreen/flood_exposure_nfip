@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Flood exposure and flood insurance by town</title>
+  <title>Flood exposure and flood insurance</title>
   <link rel="icon" href="data:,">
 
   <!-- Pinned versions from unpkg, with integrity hashes. To upgrade, change
@@ -16,82 +16,89 @@
 <body>
   <header class="app-header">
     <div class="titles">
-      <h1>Flood exposure and flood insurance by town</h1>
+      <h1>Flood exposure and flood insurance</h1>
       <p class="subtitle">Worked example: Rhode Island</p>
     </div>
     <button id="about-btn" class="btn" type="button" aria-haspopup="dialog"></button>
   </header>
 
+  <!-- All other text is set from js/config.js. On a wide screen: legend, map,
+       selection. On a phone: the map, with the two panels scrolling together
+       underneath (see css/style.css). -->
   <main class="app-main">
-    <div id="map" aria-label="Map of flood exposure and flood insurance by town"></div>
+    <div id="map" aria-label="Map of flood exposure and flood insurance"></div>
 
-    <aside class="panel" aria-label="Map controls and legend">
-      <!-- Town details: all text is set from js/config.js. A column section on a
-           wide screen, a bottom sheet on a phone (see css/style.css). -->
-      <section id="town" class="town-panel" data-state="empty" aria-labelledby="town-title">
-        <p id="town-empty" class="hint"></p>
-        <div id="town-detail" hidden>
-          <div class="tp-head">
-            <div>
-              <h2 id="town-title" class="tp-title" tabindex="-1"></h2>
-              <p id="town-sub" class="tp-sub"></p>
-            </div>
-            <button id="town-close" class="tp-close" type="button"></button>
-          </div>
-          <dl id="town-facts" class="tp-facts"></dl>
-          <h3 id="town-bands-heading" class="tp-h3"></h3>
-          <div class="tp-scroll"><table id="town-bands" class="tp-table"></table></div>
-          <p id="town-bands-hint" class="tp-note"></p>
-          <h3 id="town-shares-heading" class="tp-h3"></h3>
-          <dl id="town-shares" class="tp-facts"></dl>
-          <p id="town-shares-note" class="tp-note"></p>
-          <div id="town-sections"></div>
-        </div>
-      </section>
-
-      <!-- Ranked list of towns: a second way to pick one, usable by keyboard -->
-      <details id="ranking" class="ranking" open>
-        <summary id="ranking-summary"></summary>
-        <p id="ranking-intro" class="hint"></p>
-        <p id="ranking-count" class="hint"></p>
-        <ol id="ranking-list" class="rk-list"></ol>
-        <p id="ranking-note" class="rk-note"></p>
-        <p id="ranking-announce" class="sr-only" role="status"></p>
-      </details>
-
-      <details id="panel-details" open>
-        <summary>Controls and legend</summary>
-
+    <div class="panels">
+      <aside class="panel panel-right" aria-labelledby="selection-heading">
         <div id="status" class="status" role="status" hidden></div>
 
-        <section class="group">
-          <h2 id="band-heading">Flood band</h2>
+        <section class="selection">
+          <h2 id="selection-heading" class="panel-title"></h2>
+          <div class="field-head">
+            <span id="band-heading" class="h2"></span>
+            <span id="band-help"></span>
+          </div>
           <div id="band-buttons" class="segmented" role="group" aria-labelledby="band-heading"></div>
-          <p id="band-hint" class="hint"></p>
-        </section>
-
-        <section class="group">
-          <label for="metric-select" class="h2">Measure</label>
+          <div class="field-head">
+            <label id="metric-label" for="metric-select" class="h2"></label>
+          </div>
           <select id="metric-select"></select>
         </section>
 
-        <section class="group">
-          <h2 id="basemap-heading"></h2>
-          <div id="basemap-options" role="radiogroup" aria-labelledby="basemap-heading"></div>
-          <p id="basemap-hint" class="hint"></p>
+        <!-- Ranked list: a second way to pick a unit, usable by keyboard. The
+             details take its place while a unit is selected. -->
+        <section id="ranking" class="ranking" aria-labelledby="ranking-toggle">
+          <div class="field-head">
+            <h2 class="rk-heading"><button id="ranking-toggle" type="button" aria-expanded="true" aria-controls="ranking-body"></button></h2>
+            <span id="ranking-help"></span>
+          </div>
+          <div id="ranking-body">
+            <p id="ranking-count" class="hint"></p>
+            <ol id="ranking-list" class="rk-list"></ol>
+            <div class="field-head">
+              <p id="ranking-note" class="rk-note"></p>
+              <span id="ranking-note-help"></span>
+            </div>
+          </div>
         </section>
+        <p id="ranking-announce" class="sr-only" role="status"></p>
+
+        <!-- Details of the selected unit. A column section on a wide screen, a
+             bottom sheet on a phone. -->
+        <section id="town" class="town-panel" data-state="empty" aria-labelledby="town-title">
+          <div class="tp-bar">
+            <button id="town-back" class="tp-back" type="button"></button>
+            <button id="town-close" class="tp-close" type="button"></button>
+          </div>
+          <h2 id="town-title" class="tp-title" tabindex="-1"></h2>
+          <p id="town-totals" class="tp-totals"></p>
+          <p id="town-kind" class="tp-sub"></p>
+          <div id="town-tabs" class="tp-tabs" role="tablist"></div>
+          <div id="town-panes"></div>
+        </section>
+      </aside>
+
+      <aside class="panel panel-left" aria-labelledby="legend-heading">
+        <h2 id="legend-heading" class="panel-title"></h2>
+        <div id="legend" aria-live="polite"></div>
 
         <section class="group">
-          <h2>Layers</h2>
+          <div class="field-head">
+            <h3 id="layers-heading" class="h2"></h3>
+            <span id="layers-help"></span>
+          </div>
           <div id="layer-toggles"></div>
         </section>
 
         <section class="group">
-          <h2>Legend</h2>
-          <div id="legend" aria-live="polite"></div>
+          <div class="field-head">
+            <h3 id="basemap-heading" class="h2"></h3>
+            <span id="basemap-help"></span>
+          </div>
+          <div id="basemap-options" role="group" aria-labelledby="basemap-heading"></div>
         </section>
-      </details>
-    </aside>
+      </aside>
+    </div>
   </main>
 
   <dialog id="about" class="about" aria-labelledby="about-title">

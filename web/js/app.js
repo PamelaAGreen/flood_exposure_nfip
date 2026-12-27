@@ -8,7 +8,7 @@
   const C = CONFIG;
   const $ = (id) => document.getElementById(id);
 
-  const state = { band: C.defaultBand, metric: C.defaultMetric };
+  const state = { band: C.defaultBand, metric: C.defaultMetric, tab: 0, detail: false };
   let map = null;
   let towns = null;            // Map: unit_id -> attributes, read once from the zoom-7 tiles
   let notAssigned = null;      // the not-assigned file, summed (null until loaded)
@@ -39,6 +39,8 @@
       if (a >= 1e3) return '$' + sig3(n / 1e3) + 'K';
       return '$' + Math.round(n);
     },
+    usdM: (v) => '$' + (Number(v) / 1e6).toFixed(1) + 'M',
+    usdB: (v) => '$' + (Number(v) / 1e9).toFixed(2) + 'B',
     pct1: (v) => Number(v).toFixed(1) + '%',
     pct1s: (v) => {
       const n = Number(v);
@@ -61,7 +63,9 @@
 
   // {ref_date}, {first_date}, {since_year} and {since} in config texts: the
   // dates come from the not-assigned file, so until it has loaded (or if it
-  // fails) a plain phrase stands in for each
+  // fails) a plain phrase stands in for each. {unit}, {units}, {Unit} and
+  // {Units} are the noun for one reporting unit (CONFIG.unit).
+  const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   function tokens() {
     const na = notAssigned;
     return {
@@ -69,9 +73,14 @@
       first_date: na && na.firstDate ? dateText(na.firstDate) : 'the first date',
       since_year: na && na.sinceYear ? String(na.sinceYear) : 'the first year',
       since: na && na.sinceYear ? String(na.sinceYear) : 'the first year',
+      unit: C.unit.one, units: C.unit.many,
+      Unit: capital(C.unit.one), Units: capital(C.unit.many),
     };
   }
-  const fill = (text) => text.replace(/\{(ref_date|first_date|since_year|since)\}/g, (_, k) => tokens()[k]);
+  const fill = (text) => {
+    const t = tokens();
+    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units)\}/g, (_, k) => t[k]);
+  };
 
   const bandById = (id) => C.bands.find((b) => b.id === id);
   const metricById = (id) => C.metrics.find((m) => m.id === id);
@@ -301,6 +310,40 @@
     return ctx.getImageData(0, 0, s, s);
   }
 
+  // ------------------------------------------------------------------- help
+  // A "?" button with a small pop-out, filled into host. Native popover: the
+  // button toggles it, and Esc or a click elsewhere closes it.
+  let helpCount = 0;
+  function makeHelp(host, label) {
+    const id = 'help-' + (++helpCount);
+    const btn = el('button', 'help', '?');
+    btn.type = 'button';
+    btn.setAttribute('popovertarget', id);
+    btn.setAttribute('aria-label', label);
+    const pop = el('div', 'pop');
+    pop.id = id;
+    pop.popover = 'auto';
+    pop.addEventListener('toggle', (e) => {
+      if (e.newState !== 'open') return;
+      const r = btn.getBoundingClientRect();
+      const clamp = (v, max) => Math.max(8, Math.min(v, max));
+      const below = r.bottom + 4;
+      const top = below + pop.offsetHeight > window.innerHeight - 8 ? r.top - pop.offsetHeight - 4 : below;
+      pop.style.left = clamp(r.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 8) + 'px';
+      pop.style.top = clamp(top, window.innerHeight - pop.offsetHeight - 8) + 'px';
+    });
+    host.replaceChildren(btn, pop);
+    return { set: (paragraphs) => pop.replaceChildren(...paragraphs.map((text) => el('p', null, fill(text)))) };
+  }
+  let bandHelp = null, rankingHelp = null, notAssignedHelp = null, layersHelp = null;
+
+  // The map scale at a zoom level and latitude, as "1:n" to two digits:
+  // MapLibre's 512 px tiles on a 96 dpi screen (0.2646 mm per pixel)
+  function scaleAt(zoom, lat) {
+    const metresPerPixel = 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * Math.pow(2, zoom));
+    return '1:' + roundSig(metresPerPixel / 0.0002646, 2).toLocaleString('en-US');
+  }
+
   // ------------------------------------------------------------------ layers
   function firstLabelLayerId() {
     const layer = map.getStyle().layers.find((l) => l.type === 'symbol' && l.layout && l.layout['text-field']);
@@ -308,7 +351,7 @@
   }
 
   function addOverlay(overlay, beforeLabels) {
-    const visible = overlay.defaultOn ? 'visible' : 'none';
+    const visible = overlaySwitch(overlay.id).checked ? 'visible' : 'none';
     for (const spec of overlay.layers) {
       map.addLayer(
         Object.assign({}, spec, {
@@ -442,11 +485,11 @@
     select.replaceChildren();
     for (const key of Object.keys(C.groups)) {
       const group = document.createElement('optgroup');
-      group.label = C.groups[key];
+      group.label = fill(C.groups[key]);
       for (const metric of C.metrics.filter((m) => m.group === key)) {
         const opt = document.createElement('option');
         opt.value = metric.id;
-        opt.textContent = fill(metric.label);
+        opt.textContent = fill(metric.shortLabel || metric.label);
         group.appendChild(opt);
       }
       select.appendChild(group);
@@ -455,11 +498,24 @@
   }
 
   function buildControls() {
+    $('legend-heading').textContent = C.text.legend;
+    $('layers-heading').textContent = C.text.layers;
+    $('selection-heading').textContent = C.text.selection;
+    $('band-heading').textContent = C.text.band;
+    $('metric-label').textContent = C.text.measure;
+    bandHelp = makeHelp($('band-help'), C.text.bandHelp);
+    makeHelp($('basemap-help'), BM.helpLabel).set(BM.help);
+    layersHelp = makeHelp($('layers-help'), C.layersHelp.label);
+    rankingHelp = makeHelp($('ranking-help'), C.ranking.helpLabel);
+    notAssignedHelp = makeHelp($('ranking-note-help'), fill(C.ranking.notAssignedHelpLabel));
+
     const bandBox = $('band-buttons');
     for (const band of C.bands) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.textContent = band.label;
+      btn.textContent = band.shortLabel;
+      btn.title = band.label;
+      btn.setAttribute('aria-label', band.label);
       btn.dataset.band = band.id;
       btn.addEventListener('click', () => { state.band = band.id; update(); });
       bandBox.appendChild(btn);
@@ -470,33 +526,124 @@
     renderMetricSelect();
     $('metric-select').addEventListener('change', () => { state.metric = $('metric-select').value; update(); });
 
-    const toggles = $('layer-toggles');
-    for (const overlay of C.overlays) {
-      const label = document.createElement('label');
-      label.className = 'toggle';
-      const box = document.createElement('input');
-      box.type = 'checkbox';
-      box.checked = !!overlay.defaultOn;
-      box.dataset.overlay = overlay.id;
-      box.addEventListener('change', () => {
-        for (const spec of overlay.layers) {
-          map.setLayoutProperty(spec.id, 'visibility', box.checked ? 'visible' : 'none');
-        }
-        renderLegend();
-      });
-      const text = document.createElement('span');
-      text.textContent = overlay.label;
-      label.append(box, text);
-      if (overlay.note) {
-        const note = document.createElement('span');
-        note.className = 'note';
-        note.textContent = '(' + overlay.note + ')';
-        label.appendChild(note);
-      }
-      toggles.appendChild(label);
-    }
+    buildLayerToggles();
+    buildTabs();
+
+    const toggle = $('ranking-toggle');
+    const open = (yes) => {
+      toggle.setAttribute('aria-expanded', String(yes));
+      $('ranking-body').hidden = !yes;
+    };
+    toggle.addEventListener('click', () => open(toggle.getAttribute('aria-expanded') !== 'true'));
+    open(!isPhone() || C.ranking.openOnPhone);
 
     buildAbout();
+  }
+
+  // The layer switches in the order of layerList, each with its own legend rows
+  // under it; the color key shared by building outlines and NSI points goes
+  // after the last layer it covers
+  function buildLayerToggles() {
+    const box = $('layer-toggles');
+    const keyed = C.colorKey.columns.map((c) => c.overlay);
+    const lastKeyed = C.layerList.filter((id) => keyed.includes(id)).pop();
+    for (const id of C.layerList) {
+      const overlay = C.overlays.find((o) => o.id === id);
+      const label = el('label', 'toggle');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.checked = !overlay.auto && !!overlay.defaultOn;
+      input.dataset.overlay = overlay.id;
+      input.addEventListener('change', () => {
+        showOverlay(overlay, input.checked);
+        renderKeys();
+      });
+      label.append(input, el('span', null, overlay.label));
+      box.appendChild(label);
+      if (overlay.legend) {
+        const rows = el('div', 'layer-key');
+        rows.dataset.key = overlay.id;
+        for (const row of overlay.legend) rows.appendChild(legendRow(row.kind, row.color, row.label));
+        box.appendChild(rows);
+      }
+      if (id === lastKeyed) box.appendChild(buildColorKey());
+    }
+    renderKeys();
+  }
+
+  const overlaySwitch = (id) => document.querySelector('input[data-overlay="' + id + '"]');
+  function showOverlay(overlay, on) {
+    for (const spec of overlay.layers) map.setLayoutProperty(spec.id, 'visibility', on ? 'visible' : 'none');
+  }
+
+  // Automatic switching: detailed streets and the layers with "auto" change by
+  // themselves only when the zoom crosses one of their thresholds. Each keeps
+  // how many of its thresholds the zoom is at or past; between changes of that
+  // number, whatever the viewer chose stays.
+  const zoomSteps = {};
+  function crossed(key, thresholds) {
+    const z = map.getZoom();
+    const step = thresholds.filter((t) => z >= t).length;
+    const changed = zoomSteps[key] !== step;
+    zoomSteps[key] = step;
+    return changed;
+  }
+
+  function followZoom() {
+    const z = map.getZoom();
+    let layersChanged = false;
+    for (const overlay of C.overlays.filter((o) => o.auto)) {
+      const { on, off } = overlay.auto;
+      const input = overlaySwitch(overlay.id);
+      const drawsFrom = Math.min(...overlay.layers.map((l) => l.minzoom || 0));
+      if (crossed(overlay.id, off === undefined ? [on] : [on, off])) {
+        input.checked = z >= on && (off === undefined || z < off);
+        showOverlay(overlay, input.checked);
+        layersChanged = true;
+      }
+      input.disabled = z < drawsFrom;
+    }
+    if (layersChanged) renderKeys();
+    if (crossed('detail', [BM.detailZoom])) {
+      state.detail = z >= BM.detailZoom;
+      applyBasemap();
+    }
+  }
+
+  function buildColorKey() {
+    const K = C.colorKey;
+    const table = el('table', 'color-key');
+    table.id = 'color-key';
+    const head = el('tr');
+    head.appendChild(Object.assign(el('th', null, K.heading), { scope: 'col' }));
+    for (const col of K.columns) head.appendChild(Object.assign(el('th', 'mid', col.label), { scope: 'col' }));
+    table.appendChild(el('thead')).appendChild(head);
+    const body = table.appendChild(el('tbody'));
+    for (const r of K.rows) {
+      const row = el('tr');
+      row.appendChild(Object.assign(el('th', null, r.label), { scope: 'row' }));
+      for (const col of K.columns) {
+        const cell = el('td', 'mid');
+        if (r[col.overlay]) {
+          const sym = el('span', 'sym ' + (col.kind === 'swatch' ? '' : col.kind));
+          sym.style.background = r[col.overlay];
+          cell.appendChild(sym);
+        } else {
+          cell.textContent = '\u2013';
+        }
+        row.appendChild(cell);
+      }
+      body.appendChild(row);
+    }
+    return table;
+  }
+
+  // Legend rows and the color key show only while their layer is on
+  function renderKeys() {
+    const on = (id) => overlaySwitch(id).checked;
+    document.querySelectorAll('.layer-key').forEach((k) => { k.hidden = !on(k.dataset.key); });
+    const key = $('color-key');
+    if (key) key.hidden = !C.colorKey.columns.some((c) => on(c.overlay));
   }
 
   // ---------------------------------------------------------------- basemap
@@ -532,7 +679,16 @@
       }
     }
     const tag = (layers, prefix) => layers.map((l) => Object.assign({}, l, { id: prefix + l.id }));
-    const L = tag(light.layers, 'light:'), S = tag(streets.layers, 'streets:');
+    // The water fill of each style, without the kinds in hideWater
+    const dry = (layers) => {
+      if (!layers.some((l) => l.id === 'water')) throw new Error('A basemap style has no water layer to filter.');
+      return layers.map((l) => {
+        if (l.id !== 'water') return l;
+        const keep = ['!', ['in', ['get', 'class'], ['literal', BM.hideWater]]];
+        return Object.assign({}, l, { filter: l.filter ? ['all', l.filter, keep] : keep });
+      });
+    };
+    const L = tag(dry(light.layers), 'light:'), S = tag(dry(streets.layers), 'streets:');
     const low = (layers) => layers.filter((l) => l.type !== 'symbol');
     const sym = (layers) => layers.filter((l) => l.type === 'symbol');
     lightIds = L.map((l) => l.id);
@@ -550,11 +706,9 @@
 
   function buildBasemapControl() {
     $('basemap-heading').textContent = BM.heading;
-    $('basemap-hint').textContent = BM.hint.replace('{zoom}', BM.autoSwitchZoom);
     const box = $('basemap-options');
     for (const opt of BM.options) {
-      const label = document.createElement('label');
-      label.className = 'radio';
+      const label = el('label', 'radio');
       const input = document.createElement('input');
       input.type = 'radio';
       input.name = 'basemap';
@@ -566,25 +720,41 @@
         try { localStorage.setItem(BM.storageKey, opt.id); } catch (e) { /* not remembered */ }
         applyBasemap();
       });
-      label.append(input, document.createTextNode(' ' + opt.label));
+      label.append(input, el('span', null, opt.label));
       box.appendChild(label);
+      // The detail switch belongs to the street basemap: right under it
+      if (opt.id === 'street') {
+        const sub = el('label', 'toggle sub');
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.id = 'basemap-detail';
+        check.addEventListener('change', () => {
+          state.detail = check.checked;
+          applyBasemap();
+        });
+        sub.append(check, el('span', null, BM.detail.label));
+        box.appendChild(sub);
+      }
     }
   }
 
-  // The imagery layer sits above the Streets style's land and water fills and
-  // below its roads and labels. It fades out between maxzoom and fadeToZoom; the
-  // Streets style underneath shows through.
+  // The imagery layer sits just below the Liberty style's first road layer:
+  // its land and water fills (and the park outlines and river lines among them)
+  // are underneath, its roads, boundaries and labels on top. It fades out
+  // between maxzoom and fadeToZoom; the Liberty style underneath shows through.
   function addImagery() {
     const im = BM.imagery;
     map.addSource('imagery', {
       type: 'raster', tiles: im.tiles, tileSize: im.tileSize, maxzoom: im.maxzoom, attribution: im.attribution,
     });
-    const firstLine = map.getStyle().layers.find((l) => l.id.startsWith('streets:') && l.type === 'line');
+    const firstRoad = map.getStyle().layers.find((l) =>
+      l.id.startsWith('streets:') && l.type === 'line' && l['source-layer'] === 'transportation');
+    if (!firstRoad) throw new Error('The Liberty style has no road layer to put the imagery under.');
     map.addLayer({
       id: 'imagery', type: 'raster', source: 'imagery',
       layout: { visibility: 'none' },
       paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], im.maxzoom, 1, im.fadeToZoom, 0] },
-    }, firstLine ? firstLine.id : undefined);
+    }, firstRoad.id);
 
     noteEl = document.createElement('div');
     noteEl.className = 'map-note';
@@ -613,22 +783,27 @@
     map.setLayerZoomRange(id, min, max);
   }
 
-  // Auto: Light below autoSwitchZoom, Streets from it, by layer zoom ranges (the
-  // map evaluates them every frame, so the two sets of layers swap at exactly
-  // that zoom from the same tiles). Light and Streets: one set at every zoom.
-  // Imagery: the Streets set plus the imagery layer.
+  // Street map. While the detail switch agrees with the zoom (the automatic
+  // state), Positron is drawn below detailZoom and Liberty from it by layer zoom
+  // ranges, which the map evaluates every frame, so they swap at exactly that
+  // zoom with no flash. When the viewer has set it the other way, one set is
+  // drawn at every zoom. Imagery: the Liberty set plus the imagery layer; the
+  // switch is greyed out and shows on, as Liberty's roads and labels are drawn.
   function applyBasemap() {
-    const mode = state.basemap;
-    const T = BM.autoSwitchZoom;
+    const imagery = state.basemap === 'imagery';
+    const T = BM.detailZoom;
+    const automatic = !imagery && state.detail === (map.getZoom() >= T);
     for (const id of lightIds) {
-      if (mode === 'auto') setBasemapLayer(id, true, 0, T);
-      else setBasemapLayer(id, mode === 'light');
+      if (automatic) setBasemapLayer(id, true, 0, T);
+      else setBasemapLayer(id, !imagery && !state.detail);
     }
     for (const id of streetsIds) {
-      if (mode === 'auto') setBasemapLayer(id, true, T, 24);
-      else setBasemapLayer(id, mode === 'streets' || mode === 'imagery');
+      if (automatic) setBasemapLayer(id, true, T, 24);
+      else setBasemapLayer(id, imagery || state.detail);
     }
-    const imagery = mode === 'imagery';
+    const check = $('basemap-detail');
+    check.checked = imagery || state.detail;
+    check.disabled = imagery;
     map.setLayoutProperty('imagery', 'visibility', imagery ? 'visible' : 'none');
     noteEl.hidden = !imagery;
     const f = C.choropleth.fade;
@@ -654,7 +829,7 @@
     const body = $('about-body');
     body.replaceChildren();
     for (const s of A.sections) {
-      body.appendChild(el('h3', null, s.heading));
+      body.appendChild(el('h3', null, fill(s.heading)));
       for (const text of s.paragraphs) body.appendChild(el('p', null, fill(text)));
       if (s.perCounty) {
         if (notAssigned && notAssigned.rows.length) {
@@ -704,161 +879,185 @@
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
   }
 
-  // ------------------------------------------------------------- town panel
-  // Click a town: its name, facts, the table of the three bands, the selected
-  // band as a share of the town, and the insurance and claims sections. All
-  // text is in config.js (townPanel); DOM nodes are built with textContent,
-  // never HTML strings.
+  // ---------------------------------------------------------- details panel
+  // Click a unit: its name and type, then tabs: the exposure table (every band
+  // and the whole unit), insurance and claims. All text is in config.js
+  // (townPanel); DOM nodes are built with textContent, never HTML strings.
   const P = C.townPanel;
-  let selected = null;           // unit_id of the selected town
+  let selected = null;           // unit_id of the selected unit
   const isPhone = () => window.matchMedia(P.phoneMedia).matches;
+  const tabNames = () => [P.exposure.tab].concat(P.sections.map((s) => s.tab));
 
-  function renderBandTable(props, band) {
-    const T = P.bands;
-    const table = $('town-bands');
-    table.replaceChildren();
+  function buildTabs() {
+    const bar = $('town-tabs');
+    bar.setAttribute('aria-label', P.tabsLabel);
+    const show = (i) => {
+      state.tab = i;
+      markTabs();
+      bar.children[i].focus();
+    };
+    tabNames().forEach((name, i) => {
+      const btn = el('button', 'tp-tab', name);
+      btn.type = 'button';
+      btn.id = 'tab-' + i;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-controls', 'pane-' + i);
+      btn.addEventListener('click', () => show(i));
+      btn.addEventListener('keydown', (e) => {
+        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (step) { e.preventDefault(); show((i + step + bar.children.length) % bar.children.length); }
+      });
+      bar.appendChild(btn);
+    });
+  }
+
+  function markTabs() {
+    Array.from($('town-tabs').children).forEach((btn, i) => {
+      btn.setAttribute('aria-selected', String(i === state.tab));
+      btn.tabIndex = i === state.tab ? 0 : -1;
+      $('pane-' + i).hidden = i !== state.tab;
+    });
+  }
+
+  // A heading (or a line of text) with a "?" after it
+  function headed(node, helpLabel, paragraphs) {
+    const row = el('div', 'field-head');
+    const host = el('span');
+    row.append(node, host);
+    makeHelp(host, fill(helpLabel)).set(paragraphs);
+    return row;
+  }
+
+  function exposurePane(props, band) {
+    const T = P.exposure;
+    const table = el('table', 'tp-table');
     table.appendChild(el('caption', 'sr-only', T.caption));
     const head = el('tr');
-    head.appendChild(Object.assign(el('th', null, T.bandColumn), { scope: 'col' }));
-    for (const col of T.columns) {
-      head.appendChild(Object.assign(el('th', 'num', col.label), { scope: 'col' }));
-    }
-    table.appendChild(el('thead')).appendChild(head);
-    const body = el('tbody');
+    head.appendChild(Object.assign(el('th', null, T.measureColumn), { scope: 'col' }));
     for (const b of C.bands) {
-      const row = el('tr', b.id === band.id ? 'is-selected' : '');
-      const th = Object.assign(el('th', null), { scope: 'row' });
-      const pick = el('button', 'tp-band', b.shortLabel || b.label);
+      const th = Object.assign(el('th', 'num' + (b.id === band.id ? ' is-selected' : '')), { scope: 'col' });
+      const pick = el('button', 'tp-band', T.bandHeadings[b.id]);
       pick.type = 'button';
       pick.dataset.band = b.id;
+      pick.title = b.label;
+      pick.setAttribute('aria-label', b.label);
       pick.setAttribute('aria-pressed', String(b.id === band.id));
       pick.addEventListener('click', () => {
         state.band = b.id;
         update();
-        document.querySelector('#town-bands button[data-band="' + b.id + '"]').focus();
+        document.querySelector('#town-panes button[data-band="' + b.id + '"]').focus();
       });
       th.appendChild(pick);
-      if (b.id === band.id) row.setAttribute('aria-current', 'true');
-      row.appendChild(th);
-      for (const col of T.columns) {
-        row.appendChild(el('td', 'num', FORMATS[col.format](valueOf(props, col.measure + '_' + b.suffix) || 0)));
+      head.appendChild(th);
+    }
+    table.appendChild(el('thead')).appendChild(head);
+
+    const body = table.appendChild(el('tbody'));
+    const amount = (col, format) => {
+      const v = valueOf(props, col);
+      return v === null ? '\u2013' : FORMATS[format](v);
+    };
+    // One unit for a row of dollars: billions if any value is $1B or more
+    const rowFormat = (r) => {
+      if (r.format !== 'usdRow') return r.format;
+      const billions = C.bands.some((b) => valueOf(props, r.measure + '_' + b.suffix) >= 1e9);
+      return billions ? 'usdB' : 'usdM';
+    };
+    for (const r of T.rows) {
+      const row = el('tr');
+      row.appendChild(Object.assign(el('th', r.sub ? 'sub' : '', r.label), { scope: 'row' }));
+      for (const b of C.bands) {
+        const cell = el('td', 'num' + (b.id === band.id ? ' is-selected' : ''));
+        cell.appendChild(el('span', null, amount(r.measure + '_' + b.suffix, rowFormat(r))));
+        const share = r.share ? valueOf(props, r.measure + '_' + b.suffix + '_share') : null;
+        if (share !== null) cell.append(el('small', null, '(' + FORMATS.pct1(share) + ')'));
+        row.appendChild(cell);
       }
       body.appendChild(row);
     }
-    table.appendChild(body);
-    $('town-bands-hint').textContent = T.rowHint;
+    return [table, headed(el('p', 'tp-note', fill(T.legend)), T.helpLabel, T.help)];
   }
 
-  function renderShares(props, band) {
-    const S = P.shares;
-    $('town-shares-heading').textContent = S.heading.replace('{band}', band.label);
-    const dl = $('town-shares');
-    dl.replaceChildren();
-    for (const r of S.rows) {
-      const share = valueOf(props, r.measure + '_' + band.suffix + '_share');
-      const total = valueOf(props, r.total);
-      const text = share === null ? S.none : FORMATS.pct1(share) + (total === null ? '' : ' of ' + FORMATS[r.format](total));
-      const row = el('div');
-      row.append(el('dt', null, r.label), el('dd', null, text));
-      dl.appendChild(row);
-    }
-    const o = S.over65;
-    const old = valueOf(props, o.measure + '_' + band.suffix);
-    const row = el('div');
-    row.append(el('dt', null, o.label), el('dd', null, old === null ? S.none : FORMATS[o.format](old)));
-    dl.appendChild(row);
-    $('town-shares-note').textContent = S.note;
+  // One unit for a tab's dollar totals: billions if any of the columns is $1B or
+  // more, otherwise millions, two decimals. An amount too small to show says so
+  // rather than reading as zero.
+  function moneyFormats(props, columns) {
+    const billions = columns.some((col) => valueOf(props, col) >= 1e9);
+    const [size, letter] = billions ? [1e9, 'B'] : [1e6, 'M'];
+    const usd = (v) => {
+      const n = Number(v) / size;
+      return n > 0 && n < 0.005 ? '<$0.01' + letter : '$' + n.toFixed(2) + letter;
+    };
+    return Object.assign({}, FORMATS, { usd, usdWhole: FORMATS_FULL.usd });
   }
 
-  function renderSections(props) {
-    const box = $('town-sections');
-    box.replaceChildren();
+  function sectionPane(props, s) {
     const t = tokens();
     const x = { refDate: t.ref_date, firstDate: t.first_date, sinceYear: t.since_year };
-    for (const s of P.sections) {
-      box.appendChild(el('h3', 'tp-h3', s.heading));
-      const dl = el('dl', 'tp-facts');
-      for (const [label, value] of s.rows(props, FORMATS, x)) {
-        const row = el('div');
-        row.append(el('dt', null, label), el('dd', null, value));
-        dl.appendChild(row);
-      }
-      box.appendChild(dl);
-      for (const note of s.notes) box.appendChild(el('p', 'tp-note', note));
+    const dl = el('dl', 'tp-facts');
+    for (const [label, value] of s.rows(props, s.money ? moneyFormats(props, s.money) : FORMATS, x)) {
+      const row = el('div');
+      row.append(el('dt', null, label), el('dd', null, value));
+      dl.appendChild(row);
     }
+    return [headed(el('h3', 'tp-h3', s.heading), s.helpLabel, s.notes), dl];
   }
 
   function renderTown() {
     markRanking();
     const section = $('town');
     const props = selected && towns.get(selected);
-    $('town-empty').textContent = P.emptyHint;
-    $('town-close').textContent = P.closeText;
-    $('town-close').setAttribute('aria-label', P.closeLabel);
-    if (!props) {
-      section.dataset.state = 'empty';
-      $('town-empty').hidden = false;
-      $('town-detail').hidden = true;
-      return;
-    }
+    document.querySelector('.panel-right').classList.toggle('has-town', !!props);
+    section.dataset.state = props ? 'open' : 'empty';
+    if (!props) return;
     const band = bandById(state.band);
-    section.dataset.state = 'open';
-    $('town-empty').hidden = true;
-    $('town-detail').hidden = false;
 
-    $('town-title').textContent = props.unit_name || props.unit_id;
-    $('town-sub').textContent = P.kindNotes[props.unit_kind] || '';
+    const title = $('town-title');
+    title.textContent = props.unit_name || props.unit_id;
+    if (props.unit_lsad) title.append(' ', el('span', 'tp-type', '(' + props.unit_lsad + ')'));
+    const value = valueOf(props, 'value_all');
+    $('town-totals').textContent = P.totals
+      .replace('{buildings}', FORMATS.int(valueOf(props, 'buildings_all')))
+      .replace('{value}', FORMATS[value >= 1e9 ? 'usdB' : 'usdM'](value));
+    $('town-kind').textContent = P.kindNotes[props.unit_kind] || '';
 
-    const facts = $('town-facts');
-    facts.replaceChildren();
-    for (const fact of P.facts) {
-      if (props[fact.column] === undefined || props[fact.column] === null) continue;
-      const row = el('div');
-      row.append(el('dt', null, fact.label), el('dd', null, FORMATS[fact.format](props[fact.column])));
-      facts.appendChild(row);
-    }
-
-    $('town-bands-heading').textContent = P.bands.heading;
-    renderBandTable(props, band);
-    renderShares(props, band);
-    renderSections(props);
+    const panes = [exposurePane(props, band)].concat(P.sections.map((s) => sectionPane(props, s)));
+    $('town-panes').replaceChildren(...panes.map((nodes, i) => {
+      const pane = el('div', 'tp-pane');
+      pane.id = 'pane-' + i;
+      pane.setAttribute('role', 'tabpanel');
+      pane.setAttribute('aria-labelledby', 'tab-' + i);
+      pane.append(...nodes);
+      return pane;
+    }));
+    markTabs();
   }
 
-  // fromList: chosen in the ranked list, so keep the keyboard focus there and
-  // bring the whole town into view
+  // The unit's bounding box from its own attributes (transform 64), so it can
+  // be zoomed to whether or not its tiles are loaded
+  function unitBounds(props) {
+    const b = ['bbox_xmin', 'bbox_ymin', 'bbox_xmax', 'bbox_ymax'].map((col) => valueOf(props, col));
+    if (b.some((v) => v === null)) throw new Error('No bounding box for ' + props.unit_id + ' in ' + C.sources.towns.url);
+    return [[b[0], b[1]], [b[2], b[3]]];
+  }
+
+  // fromList: chosen in the ranked list, so bring the whole unit into view
   function selectTown(id, lngLat, fromList) {
     if (!towns.has(id)) return;
     selected = id;
     map.setFilter('towns-selected', ['==', ['get', 'unit_id'], id]);
     renderTown();
-    if (!fromList) $('town-title').focus();
+    $('town-title').focus({ preventScroll: !isPhone() });
     // On a phone the sheet covers the lower part of the map: pad by the part that overlaps
     const overlap = isPhone()
       ? Math.max(0, $('map').getBoundingClientRect().bottom - $('town').getBoundingClientRect().top) : 0;
-    const pad = { bottom: overlap };
     if (fromList) {
-      const b = townBounds(id);
-      if (b) map.fitBounds(b, { padding: { top: 40, left: 40, right: 40, bottom: 40 + overlap }, duration: 400, maxZoom: 12 });
+      map.fitBounds(unitBounds(towns.get(id)),
+        { padding: { top: 40, left: 40, right: 40, bottom: 40 + overlap }, duration: 400, maxZoom: 12 });
     } else if (lngLat && isPhone()) {
       // On a phone the sheet covers the bottom of the map: keep the clicked spot in view
-      map.easeTo({ center: lngLat, padding: pad, duration: 300 });
+      map.easeTo({ center: lngLat, padding: { bottom: overlap }, duration: 300 });
     }
-  }
-
-  // Bounds of a town from the tiles already loaded (zoom 7 covers the area)
-  function townBounds(id) {
-    const ch = C.choropleth;
-    const feats = map.querySourceFeatures(ch.source, {
-      sourceLayer: C.sources[ch.source].layer, filter: ['==', ['get', 'unit_id'], id] });
-    let b = null;
-    const walk = (c) => {
-      if (typeof c[0] === 'number') {
-        b = b || [c[0], c[1], c[0], c[1]];
-        b = [Math.min(b[0], c[0]), Math.min(b[1], c[1]), Math.max(b[2], c[0]), Math.max(b[3], c[1])];
-      } else c.forEach(walk);
-    };
-    feats.forEach((f) => walk(f.geometry.coordinates));
-    return b && [[b[0], b[1]], [b[2], b[3]]];
   }
 
   // ------------------------------------------------------------ ranked list
@@ -869,9 +1068,9 @@
     const col = metricColumn(metric, band);
     const name = fill(metric.label);
     const bandText = metric.kind === 'band' ? ', ' + band.label : '';
-    const text = (s) => s.replace('{metric}', name).replace('{band}', bandText);
-    $('ranking-summary').textContent = R.heading;
-    $('ranking-intro').textContent = text(R.intro) + (metric.rank === 'asc' ? ' ' + R.introAsc : '');
+    const text = (s) => fill(s.replace('{metric}', name).replace('{band}', bandText));
+    $('ranking-toggle').textContent = fill(R.heading);
+    rankingHelp.set([text(R.intro)].concat(metric.rank === 'asc' ? [R.introAsc] : []));
 
     const rows = Array.from(towns.values()).map((p) => ({ p, v: valueOf(p, col) }));
     const byName = (a, b) => String(a.p.unit_name).localeCompare(String(b.p.unit_name));
@@ -879,9 +1078,9 @@
     const ranked = rows.filter((r) => r.v !== null && (!metric.zeroIsNone || r.v > 0))
       .sort((a, b) => sign * (a.v - b.v) || byName(a, b));
     const notShown = metric.missing ? rows.filter((r) => r.v === null).sort(byName) : [];
-    $('ranking-count').textContent = !ranked.length ? R.empty
+    $('ranking-count').textContent = fill(!ranked.length ? R.empty
       : (metric.kind === 'band' ? R.count.replace('{n}', ranked.length)
-        : R.countFixed.replace('{n}', ranked.length).replace('{total}', rows.length));
+        : R.countFixed.replace('{n}', ranked.length).replace('{total}', rows.length)));
 
     const list = $('ranking-list');
     list.setAttribute('aria-label', text(R.listLabel));
@@ -907,15 +1106,16 @@
       notShown.forEach((r) => list.appendChild(item(r, '')));
     }
 
-    const note = $('ranking-note');
+    // A failed load is said in full; otherwise one line, with the numbers behind "?"
+    $('ranking-note').textContent = notAssigned ? fill(R.notAssignedShort)
+      : (notAssignedFailed ? fill(R.notAssignedFailed) : '');
+    $('ranking-note-help').hidden = !notAssigned;
     if (notAssigned) {
-      note.textContent = fill(R.notAssigned)
+      notAssignedHelp.set([fill(R.notAssigned)
         .replace('{claims}', FORMATS.int(notAssigned.claims_all))
         .replace('{paid}', FORMATS.usd(notAssigned.paid_all))
         .replace('{policies_first}', FORMATS.int(notAssigned.policies_first))
-        .replace('{policies_ref}', FORMATS.int(notAssigned.policies_ref));
-    } else {
-      note.textContent = notAssignedFailed ? R.notAssignedFailed : '';
+        .replace('{policies_ref}', FORMATS.int(notAssigned.policies_ref))]);
     }
     markRanking();
   }
@@ -929,9 +1129,14 @@
 
   function clearTown() {
     if (!selected) return;
+    const last = selected;
+    const hadFocus = $('town').contains(document.activeElement);
     selected = null;
     map.setFilter('towns-selected', ['==', ['get', 'unit_id'], '']);
     renderTown();
+    // Keyboard users go back to the unit's place in the list
+    const item = document.querySelector('#ranking-list .rk-item[data-unit="' + last + '"]');
+    if (hadFocus && item) item.focus();
     map.easeTo({ padding: { bottom: 0 }, duration: 300 });
   }
 
@@ -947,9 +1152,13 @@
       if (!e.features || !e.features.length) return;
       selectTown(e.features[0].properties.unit_id, e.lngLat);
     });
+    $('town-back').textContent = P.backText;
+    $('town-close').textContent = P.closeText;
+    $('town-close').setAttribute('aria-label', P.closeLabel);
+    $('town-back').addEventListener('click', clearTown);
     $('town-close').addEventListener('click', clearTown);
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !$('about').open) clearTown();
+      if (e.key === 'Escape' && !$('about').open && !document.querySelector(':popover-open')) clearTown();
     });
   }
 
@@ -967,23 +1176,6 @@
     return row;
   }
 
-  function legendBlock(title) {
-    const block = document.createElement('div');
-    block.className = 'legend-block';
-    const h = document.createElement('p');
-    h.className = 'legend-title';
-    h.textContent = title;
-    block.appendChild(h);
-    return block;
-  }
-
-  function legendNote(text) {
-    const p = document.createElement('p');
-    p.className = 'legend-note';
-    p.textContent = text;
-    return p;
-  }
-
   function renderLegend() {
     const box = $('legend');
     box.replaceChildren();
@@ -992,36 +1184,25 @@
     const ch = C.choropleth;
     const fmt = FORMATS[metric.format];
 
-    const choro = legendBlock(fill(metric.label) + (metric.kind === 'band' ? ': ' + band.label : ''));
+    const choro = el('div', 'legend-block');
+    const title = el('p', 'legend-title', fill(metric.label) + (metric.kind === 'band' ? ': ' + band.label : ''));
+    const notes = (metric.note ? [metric.note] : []).concat(metric.kind === 'band' ? [ch.scaleNote] : []);
+    choro.appendChild(notes.length ? headed(title, C.text.legendHelp, notes) : title);
     if (metric.zeroIsNone) choro.appendChild(legendRow('swatch', ch.noneColor, ch.noneLabel));
     cls.colors.forEach((color, i) => {
       let text;
       if (cls.labels) text = cls.labels[i];
-      else if (!cls.breaks.length) text = 'Any amount';
+      else if (!cls.breaks.length) text = C.text.anyAmount;
       else if (i === 0) text = 'Under ' + fmt(cls.breaks[0]);
       else if (i === cls.colors.length - 1) text = fmt(cls.breaks[i - 1]) + ' or more';
       else text = fmt(cls.breaks[i - 1]) + ' to ' + fmt(cls.breaks[i]);
       choro.appendChild(legendRow('swatch', color, text));
     });
     if (metric.missing && nMissing > 0) {
-      choro.appendChild(legendRow('hatch', ch.noValueColor, metric.missing.replace('{n}', nMissing)));
+      choro.appendChild(legendRow('hatch', ch.noValueColor, fill(metric.missing.replace('{n}', nMissing))));
     }
-    if (metric.kind === 'band') choro.appendChild(legendNote(ch.scaleNote));
-    if (metric.note) choro.appendChild(legendNote(fill(metric.note)));
+    choro.appendChild(legendRow('line', C.aoiOutline.color, C.aoiOutline.legend));
     box.appendChild(choro);
-
-    const aoiBlock = document.createElement('div');
-    aoiBlock.className = 'legend-block';
-    aoiBlock.appendChild(legendRow('line', C.aoiOutline.color, C.aoiOutline.legend));
-    box.appendChild(aoiBlock);
-
-    for (const overlay of C.overlays) {
-      const on = document.querySelector('input[data-overlay="' + overlay.id + '"]').checked;
-      if (!on) continue;
-      const block = legendBlock(overlay.label);
-      for (const row of overlay.legend) block.appendChild(legendRow(row.kind, row.color, row.label));
-      box.appendChild(block);
-    }
   }
 
   // ------------------------------------------------------------------ update
@@ -1042,7 +1223,7 @@
       btn.setAttribute('aria-pressed', String(btn.dataset.band === state.band));
       btn.disabled = metric.kind !== 'band';
     });
-    $('band-hint').textContent = metric.kind === 'band' ? C.bandHint : C.bandHintFixed;
+    bandHelp.set([metric.kind === 'band' ? C.bandHint : C.bandHintFixed]);
     $('metric-select').value = state.metric;
     renderLegend();
     renderRanking();
@@ -1051,10 +1232,10 @@
 
   // ------------------------------------------------------------------- start
   async function start() {
-    document.title = C.page.title;
-    document.querySelector('.app-header h1').textContent = C.page.heading;
-    document.querySelector('.subtitle').textContent = C.page.subtitle;
-    $('map').setAttribute('aria-label', C.page.mapLabel);
+    document.title = fill(C.page.title);
+    document.querySelector('.app-header h1').textContent = fill(C.page.heading);
+    document.querySelector('.subtitle').textContent = fill(C.page.subtitle);
+    $('map').setAttribute('aria-label', fill(C.page.mapLabel));
 
     state.basemap = storedBasemap();
     buildControls();
@@ -1071,6 +1252,12 @@
     // First view: the extent of one source (a hash in the URL overrides it)
     const header = await files[C.map.fitToSource].getHeader();
     const bounds = [[header.minLon, header.minLat], [header.maxLon, header.maxLat]];
+
+    const lat = (header.minLat + header.maxLat) / 2;
+    const zoomOf = (id) => C.overlays.find((o) => o.id === id).auto.on;
+    layersHelp.set(C.layersHelp.paragraphs.map((text) => text
+      .replace(/\{points_scale\}/g, scaleAt(zoomOf('structures'), lat))
+      .replace(/\{outlines_scale\}/g, scaleAt(zoomOf('buildings'), lat))));
 
     const basemapStyle = await buildBasemapStyle();
 
@@ -1113,10 +1300,10 @@
 
     addImagery();
     addMapLayers(urls);
-    applyBasemap();
+    followZoom();
+    map.on('zoom', followZoom);
     addPopups();
     addTownClick();
-    if (isPhone() && !C.ranking.openOnPhone) $('ranking').open = false;
     update();
 
     // Handles for testing

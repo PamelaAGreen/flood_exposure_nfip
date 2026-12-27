@@ -118,8 +118,8 @@ Notes on the table:
 - `flood_zones` keeps three columns (`FLD_ZONE`, `ZONE_SUBTY`, `SFHA_TF`). The
   filter repeats the 0.2% band rule from `transform/10_structures_master.sql`
   only to choose which polygons to draw.
-- `structures` are the NSI points, labeled "NSI structures (points)" on the
-  map, off by default.
+- `structures` are the NSI points, labeled "NSI points" on the map, shown from
+  zoom 11 until the building outlines appear at zoom 13.
 - `buildings` keeps `occ_cls`, `matched`, `n_nsi`, `use_type`, `occ_codes`,
   `flood_band`, `flood_band_nsi`, `val_struct` and the four population columns.
   `build_id`, `main_occtype` and `val_cont` stay in the lake. The address
@@ -239,10 +239,11 @@ for drawing the edge of the area, not for measuring.
   60 to 64), so a town's figure is an estimate. A policy is an insured unit,
   not a building, so a ratio of 100 or more means many policies per building,
   not full coverage.
-- **One merged basemap style.** OpenFreeMap's Positron (Light) and Liberty
-  (Streets) share one vector source. The page loads both layer sets into one
-  style and switches visibility by zoom: Auto shows Light below zoom 13 and
-  Streets from 13, and Light, Streets and Imagery are fixed overrides. Switching
+- **One merged basemap style.** OpenFreeMap's Positron and Liberty share one
+  vector source. The page loads both layer sets into one style and switches
+  visibility by zoom: Positron below zoom 13 and Liberty from 13. The
+  "Detailed streets" switch follows that and can be set either way at any zoom,
+  until the zoom next crosses 13. USGS Imagery is the other choice. Switching
   styles would drop the data layers and flash.
 - **USGS imagery, not Esri.** USGS Imagery Only is served to zoom 16 and fades
   out by 17. I did not use Esri World Imagery: the published agreements I read
