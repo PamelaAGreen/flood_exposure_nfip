@@ -877,6 +877,15 @@
       .observe(box, { attributes: true, attributeFilter: ['class'] });
   }
 
+  // The credit that is always visible, in a corner of the map (style.css)
+  function addShortCredit() {
+    const link = el('a', 'map-credit', C.shortCredit.text);
+    link.href = C.shortCredit.url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    map.getContainer().appendChild(link);
+  }
+
   // ------------------------------------------------------------------- about
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -1329,6 +1338,7 @@
     });
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: C.attribution }));
     collapseAttribution();
+    addShortCredit();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
 

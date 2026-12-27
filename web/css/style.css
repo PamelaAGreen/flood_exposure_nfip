@@ -428,6 +428,23 @@ select {
 .about ul { margin: 0.3rem 0; padding-left: 1.2rem; font-size: 0.9rem; line-height: 1.5; }
 .about a, .popup a { color: var(--accent); }
 
+/* ---- Short map credit: beside the "i"; the opened full credits cover it ---- */
+.map-credit {
+  position: absolute;
+  right: 40px;
+  bottom: 12px;
+  z-index: 1;
+  padding: 0 0.3rem;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.85);
+  border-radius: 0.25rem;
+}
+.map-credit:hover { text-decoration: underline; }
+
 /* ---- Timeline strip ---- */
 .timeline {
   position: relative;      /* holds the screen-reader table inside the strip */
@@ -493,6 +510,7 @@ select {
 @media (max-width: 720px) {
   .app-main { flex-direction: column; }
   .map-column { flex: 1 1 0; min-height: 12rem; }
+  .map-credit { top: 10px; bottom: auto; left: 10px; right: auto; }   /* the details sheet covers the bottom */
   .timeline { min-height: 0; margin: 0.6rem 0 0; padding: 0.3rem 0 0.4rem; }
   .panels {
     position: relative;    /* keeps screen-reader text inside the scroller */

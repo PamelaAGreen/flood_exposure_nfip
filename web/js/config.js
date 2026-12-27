@@ -112,6 +112,10 @@ const CONFIG = {
     },
   },
 
+  // Always on the map, as OpenStreetMap's attribution guidelines ask; the full
+  // credits are behind the "i" button.
+  shortCredit: { text: '© OpenStreetMap contributors', url: 'https://www.openstreetmap.org/copyright' },
+
   // Shown in the map's attribution control, next to the basemap's own credit.
   attribution: 'Data: FEMA NFHL and OpenFEMA NFIP, USACE NSI, USA Structures (FEMA/ORNL), US Census Bureau',
 
