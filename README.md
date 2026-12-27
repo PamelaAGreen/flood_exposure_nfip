@@ -304,6 +304,14 @@ This project was built with Claude Code. Working from the prompts, rules and
 skills in this repo, the agent wrote most of the shell scripts, configs and
 docs; I directed the work and reviewed and approved each change.
 
+## License
+
+The code in this repo is under the [MIT License](LICENSE). The
+license does not cover the data: each source keeps its own terms
+(see Credits). USA Structures (FEMA, ORNL) is used under CC BY 4.0.
+This product uses the Federal Emergency Management Agency's OpenFEMA
+API, but is not endorsed by FEMA.
+
 ## Credits
 
 The data comes from the public sources listed above.
