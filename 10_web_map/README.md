@@ -119,7 +119,8 @@ Notes on the table:
   filter repeats the 0.2% band rule from `transform/10_structures_master.sql`
   only to choose which polygons to draw.
 - `structures` are the NSI points, labeled "NSI points" on the map, shown from
-  zoom 11 until the building outlines appear at zoom 13.
+  zoom 10 until the building outlines appear at zoom 13; every point is in
+  every zoom, and a point's details open from zoom 12.
 - `buildings` keeps `occ_cls`, `matched`, `n_nsi`, `use_type`, `occ_codes`,
   `flood_band`, `flood_band_nsi`, `val_struct` and the four population columns.
   `build_id`, `main_occtype` and `val_cont` stay in the lake. The address

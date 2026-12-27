@@ -43,12 +43,12 @@ The decisions, in order, with starting values. No hard rules exist; these are un
 * `--base-zoom=7`: points are kept at and above the base zoom. The default is the max zoom, which thins every lower zoom by 2.5x per level and would drop gauges.
 * No `--drop-*`, `--cluster-*` or `--gamma` flag: the same reason; a gauge is never merged with a neighbour.
 
-## Structure points (360,549 features, zoom 11-14, under 50 MB)
+## Structure points (360,549 features, zoom 10-14, under 50 MB)
 
-* `--minimum-zoom=11 --maximum-zoom=14`: the range from the plan.
-* `--base-zoom=13`: every point is kept at zoom 13 and 14; thinning happens only below 13.
-* `--drop-rate=2.5`: below the base zoom, keep 1 point in 2.5 per zoom step (about 40% at zoom 12, 16% at zoom 11). This is the default, written down so it is a decision.
-* `--drop-densest-as-needed`: when a tile still overflows, thin the most crowded area first so downtown tiles stay under the limit and rural points stay.
+* `--minimum-zoom=10 --maximum-zoom=14`: the map turns the points on at zoom 10, where a larger town fits on screen.
+* `--drop-rate=1 --no-feature-limit --no-tile-size-limit`: every point is in every zoom, so density never looks lower than it is. With the earlier thinning (`--base-zoom=13 --drop-rate=2.5`), zoom 10 would have held 6% of the points, zoom 11 16% and zoom 12 40%.
+* Built in two parts and joined with `tile-join`: zooms 10-11 keep only `flood_band` (the point's colour), zooms 12-14 keep every column. So the map opens no point popup below zoom 12.
+* Size when chosen: 27 MB, largest tile 782 KB (zoom 10). With every column at every zoom it was 37 MB and the zoom-10 tile 2.9 MB.
 
 ## Building outlines (397,288 features, zoom 13-14, under 50 MB)
 

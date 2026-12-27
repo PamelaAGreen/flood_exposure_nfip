@@ -77,6 +77,10 @@ aoi_value() {
 # card_settings <card section name> sets MIN_ZOOM, MAX_ZOOM, CARD_FLAGS and
 # the size target (TARGET_BYTES; 1 MB = 1,048,576 bytes). Every layer also
 # gets --force, --layer and --output; see the build step.
+# A layer may set SPLIT_ZOOM to be built in two parts and joined: zooms from
+# MIN_ZOOM to SPLIT_ZOOM-1 keep only the column LOW_INCLUDE, zooms from
+# SPLIT_ZOOM up keep every column. Such a layer drops nothing, so every zoom
+# must hold every lake row.
 # A layer may also set the zoom-max tolerance for missing polygons:
 # TOL_ID_COL (the source column that names a polygon), TOL_AREA_M2 (a missing
 # polygon must be smaller), TOL_STRUCTURES (no structure in this table may
@@ -84,6 +88,7 @@ aoi_value() {
 # without matching them). Layers without TOL_ID_COL allow no missing feature.
 card_settings() {
   TOL_ID_COL=""; TOL_AREA_M2=""; TOL_STRUCTURES=""; TOL_MAX_MISSING=""
+  SPLIT_ZOOM=""; LOW_INCLUDE=""
   case "$1" in
     "HUC12 polygons")
       MIN_ZOOM=7; MAX_ZOOM=12; TARGET_BYTES=1048576; TARGET_LABEL="1 MB"
@@ -96,8 +101,9 @@ card_settings() {
       MIN_ZOOM=7; MAX_ZOOM=14; TARGET_BYTES=1048576; TARGET_LABEL="1 MB"
       CARD_FLAGS="--base-zoom=7" ;;
     "Structure points")
-      MIN_ZOOM=11; MAX_ZOOM=14; TARGET_BYTES=52428800; TARGET_LABEL="50 MB"
-      CARD_FLAGS="--base-zoom=13 --drop-rate=2.5 --drop-densest-as-needed" ;;
+      MIN_ZOOM=10; MAX_ZOOM=14; TARGET_BYTES=52428800; TARGET_LABEL="50 MB"
+      CARD_FLAGS="--drop-rate=1 --no-feature-limit --no-tile-size-limit"
+      SPLIT_ZOOM=12; LOW_INCLUDE="flood_band" ;;
     "Building outlines")
       MIN_ZOOM=13; MAX_ZOOM=14; TARGET_BYTES=52428800; TARGET_LABEL="50 MB"
       CARD_FLAGS=""
@@ -251,7 +257,9 @@ fi
 FGB="$TMP_DIR/web_${LAYER}.fgb"
 TMP_OUT="$TMP_DIR/web_${LAYER}.${EXT}"
 IDS="$TMP_DIR/web_${LAYER}.ids"
-for f in "$FGB" "$TMP_OUT"; do
+LOW_OUT="$TMP_DIR/web_${LAYER}.low.pmtiles"     # the two parts of a split layer
+HIGH_OUT="$TMP_DIR/web_${LAYER}.high.pmtiles"
+for f in "$FGB" "$TMP_OUT" "$LOW_OUT" "$HIGH_OUT"; do
   if [[ -e "$f" ]]; then
     echo "Temp file already exists: $f, probably from a run that was killed." >&2
     echo "Look at it, then delete it and run again." >&2
@@ -260,7 +268,7 @@ for f in "$FGB" "$TMP_OUT"; do
 done
 mkdir -p "$TMP_DIR" "$(dirname "$OUT")"
 # Remove this run's temp files whatever happens, success included
-trap 'rm -f "$FGB" "$TMP_OUT" "$IDS"' EXIT
+trap 'rm -f "$FGB" "$TMP_OUT" "$IDS" "$LOW_OUT" "$HIGH_OUT"' EXIT
 
 # ---- The lake, read-only ----
 LAKE_PRELUDE="LOAD ducklake; LOAD spatial;
@@ -335,11 +343,27 @@ fi
 if [[ "$FORMAT" == "pmtiles" ]]; then
   echo
   echo "== tippecanoe ($CARD) =="
+  if [[ -z "${SPLIT_ZOOM:-}" ]]; then
   echo "tippecanoe --force --no-progress-indicator --layer=$TILE_LAYER --output=$TMP_OUT --minimum-zoom=$MIN_ZOOM --maximum-zoom=$MAX_ZOOM $CARD_FLAGS $FGB"
   # CARD_FLAGS is several flags in one string, so it is left unquoted
   # shellcheck disable=SC2086
   tippecanoe --force --no-progress-indicator "--layer=$TILE_LAYER" "--output=$TMP_OUT" \
     "--minimum-zoom=$MIN_ZOOM" "--maximum-zoom=$MAX_ZOOM" $CARD_FLAGS "$FGB"
+  else
+    # build <output> <min zoom> <max zoom> [extra flags]
+    build() {
+      local out=$1 lo=$2 hi=$3; shift 3
+      echo "tippecanoe --force --no-progress-indicator --layer=$TILE_LAYER --output=$out --minimum-zoom=$lo --maximum-zoom=$hi $CARD_FLAGS $* $FGB"
+      # shellcheck disable=SC2086
+      tippecanoe --force --no-progress-indicator "--layer=$TILE_LAYER" "--output=$out" \
+        "--minimum-zoom=$lo" "--maximum-zoom=$hi" $CARD_FLAGS "$@" "$FGB"
+    }
+    build "$LOW_OUT" "$MIN_ZOOM" "$((SPLIT_ZOOM - 1))" "--include=$LOW_INCLUDE"
+    build "$HIGH_OUT" "$SPLIT_ZOOM" "$MAX_ZOOM"
+    # the parts share no zoom, so tile-join only puts them in one file
+    echo "tile-join --force --no-tile-size-limit --output=$TMP_OUT $LOW_OUT $HIGH_OUT"
+    tile-join --force --no-tile-size-limit "--output=$TMP_OUT" "$LOW_OUT" "$HIGH_OUT"
+  fi
 fi
 
 # ---- 5. Checks ----
@@ -425,6 +449,19 @@ FROM hit GROUP BY fid ORDER BY fid;")
       FAIL="${FAIL:+$FAIL, }features"
     fi
     [[ -z "$DETAIL" ]] || echo "$DETAIL"
+  fi
+  # A split layer drops nothing: every zoom below the max holds every row too
+  if [[ -n "${SPLIT_ZOOM:-}" ]]; then
+    for ((z = MIN_ZOOM; z < MAX_ZOOM; z++)); do
+      ZOOM_FEATURES=$(tippecanoe-decode -Z"$z" -z"$z" "$TMP_OUT" \
+        | sed -n 's/^{ "type": "Feature", "id": \([0-9][0-9]*\),.*/\1/p' | sort -u | wc -l | tr -d ' ')
+      if [[ "$ZOOM_FEATURES" == "$LAKE_ROWS" ]]; then
+        echo "PASS  features at zoom $z = lake rows: $ZOOM_FEATURES = $LAKE_ROWS"
+      else
+        echo "FAIL  features at zoom $z: $ZOOM_FEATURES, lake rows: $LAKE_ROWS"
+        FAIL="${FAIL:+$FAIL, }features at zoom $z"
+      fi
+    done
   fi
   SIZE=$(wc -c < "$TMP_OUT" | tr -d ' ')
   if [[ "$SIZE" -lt "$TARGET_BYTES" ]]; then

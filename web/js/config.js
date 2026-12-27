@@ -25,6 +25,10 @@ const COLORS = {
   noValue: '#bdbdbd',     // a town with no value for the measure shown (hatched on top)
 };
 
+// NSI point size by zoom (radius, px): about 1 px across at zoom 10, full size from 13
+const POINT_RADIUS = ['interpolate', ['linear'], ['zoom'], 10, 0.6, 11, 1, 12, 1.7, 13, 2.5, 14, 3, 17, 6];
+const POINT_STROKE = ['interpolate', ['linear'], ['zoom'], 11, 0, 14, 0.6];
+
 const CONFIG = {
   // What one reporting unit is called. Change it here for another area: every
   // text below uses {unit}, {units}, {Unit} or {Units} for it.
@@ -529,11 +533,12 @@ const CONFIG = {
   },
 
   // The "?" beside Layers. {points_scale} and {outlines_scale} are the map
-  // scales at the zooms where those layers switch on, at the area's latitude.
+  // scales at the zooms where those layers switch on, and {popup_scale} where
+  // a point's details open, at the area's latitude.
   layersHelp: {
     label: 'When layers appear',
     paragraphs: [
-      'NSI points appear when zoomed in to a {unit} (about {points_scale}) and switch off closer in, at about {outlines_scale}, where the building outlines appear. You can turn the points back on there.',
+      'NSI points appear when zoomed in to a {unit} (about {points_scale}) and switch off closer in, at about {outlines_scale}, where the building outlines appear. You can turn the points back on there. Click a point for its details from about {popup_scale}.',
       'Building outlines appear when zoomed in to a neighborhood (about {outlines_scale} and closer).',
       'A switch is greyed out where the view is too far out to draw its layer. Scales are approximate.',
     ],
@@ -568,6 +573,7 @@ const CONFIG = {
   //   legend         optional: rows shown under the switch while it is on
   //   popup          optional: the name of a popup builder in this file (clicking a
   //                  feature of the overlay's layers opens it)
+  //   popupFrom      optional: the zoom from which that popup opens
   overlays: [
     {
       id: 'flood_zones',
@@ -632,22 +638,40 @@ const CONFIG = {
       id: 'structures',
       label: 'NSI points',   // used by the toggle and the legend
       source: 'structures',
-      auto: { on: 11, off: 13 },
+      auto: { on: 10, off: 13 },
+      popupFrom: 12,   // the tiles below zoom 12 carry only the flood band
       belowLabels: false,
       aboveSelected: true,
+      // Two layers, so the 100-year and additional-risk points are drawn above
+      // the grey ones everywhere (a sort order within one layer holds only
+      // inside a tile). Every point is in one of the two.
       layers: [{
-        id: 'structures-circle',
+        id: 'structures-circle',            // outside both, or no band
         type: 'circle',
         'source-layer': 'structures',
-        minzoom: 11,
+        minzoom: 10,
+        filter: ['!', ['in', ['get', 'flood_band'], ['literal', ['SFHA', '0.2 PCT']]]],
         paint: {
-          'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 1.6, 14, 3, 17, 6],
-          'circle-color': ['match', ['get', 'flood_band'],
-            'SFHA', COLORS.structSfha,
-            '0.2 PCT', COLORS.structPct02,
-            COLORS.structOutside],
+          'circle-radius': POINT_RADIUS,
+          'circle-color': COLORS.structOutside,
           'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 11, 0, 14, 0.6],
+          'circle-stroke-width': POINT_STROKE,
+          // faint while the points are dense, so the town shading shows
+          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 11, 0.6, 12, 0.9],
+          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 0.9],
+        },
+      }, {
+        id: 'structures-circle-flood',
+        type: 'circle',
+        'source-layer': 'structures',
+        minzoom: 10,
+        filter: ['in', ['get', 'flood_band'], ['literal', ['SFHA', '0.2 PCT']]],
+        layout: { 'circle-sort-key': ['match', ['get', 'flood_band'], 'SFHA', 1, 0] },
+        paint: {
+          'circle-radius': POINT_RADIUS,
+          'circle-color': ['match', ['get', 'flood_band'], 'SFHA', COLORS.structSfha, COLORS.structPct02],
+          'circle-stroke-color': '#ffffff',
+          'circle-stroke-width': POINT_STROKE,
           'circle-opacity': 0.9,
         },
       }],

@@ -451,6 +451,8 @@
   }
 
   // ---------------------------------------------------------------- controls
+  const popupOpens = (o) => !o.popupFrom || map.getZoom() >= o.popupFrom;
+
   // Click a feature of an overlay that has a popup: the text comes from the
   // builder named in config.js. Built with text nodes, never HTML strings.
   function addPopups() {
@@ -462,6 +464,7 @@
 
     // A small box around the click, so a tap can hit a point
     const hit = (point, o) => {
+      if (!popupOpens(o)) return [];
       const big = o.layers.some((l) => l.type !== 'fill');
       const r = big ? 8 : 0;
       return map.queryRenderedFeatures(
@@ -1208,11 +1211,11 @@
   function addTownClick() {
     // A click on a feature of an overlay with a popup (a building) opens that
     // popup and leaves the panel alone
-    const popupLayers = C.overlays.filter((o) => o.popup)
+    const popupLayers = () => C.overlays.filter((o) => o.popup && popupOpens(o))
       .flatMap((o) => o.layers.filter((l) => ['fill', 'circle', 'symbol'].includes(l.type)).map((l) => l.id));
     map.on('click', 'towns-fill', (e) => {
       const box = [[e.point.x - 8, e.point.y - 8], [e.point.x + 8, e.point.y + 8]];
-      const shown = popupLayers.filter((id) => map.getLayoutProperty(id, 'visibility') !== 'none');
+      const shown = popupLayers().filter((id) => map.getLayoutProperty(id, 'visibility') !== 'none');
       if (shown.length && map.queryRenderedFeatures(box, { layers: shown }).length) return;
       if (!e.features || !e.features.length) return;
       selectTown(e.features[0].properties.unit_id, e.lngLat);
@@ -1322,6 +1325,7 @@
     const zoomOf = (id) => C.overlays.find((o) => o.id === id).auto.on;
     layersHelp.set(C.layersHelp.paragraphs.map((text) => text
       .replace(/\{points_scale\}/g, scaleAt(zoomOf('structures'), lat))
+      .replace(/\{popup_scale\}/g, scaleAt(C.overlays.find((o) => o.id === 'structures').popupFrom, lat))
       .replace(/\{outlines_scale\}/g, scaleAt(zoomOf('buildings'), lat))));
 
     const basemapStyle = await buildBasemapStyle();
