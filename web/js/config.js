@@ -155,7 +155,7 @@ const CONFIG = {
   //   kind           'band': the column follows the flood band buttons;
   //                  columnTemplate has {band}, replaced by the band's suffix.
   //                  'single': one column, whatever the band
-  //   format         int | usd | pct1 | pct1s | ratio1 (see FORMATS in app.js)
+  //   format         int | usd | usdWhole | pct1 | pct1s | ratio1 (see FORMATS in app.js)
   //   method         'quantile': breaks from the data (the non-zero values of
   //                  the basis band, so the three bands share colors), or
   //                  'fixed': breaks, labels and an optional palette set here
@@ -212,7 +212,7 @@ const CONFIG = {
     { id: 'paid', group: 'insurance', kind: 'single',
       label: 'Paid on flood claims since {since}, per building',
       shortLabel: 'Claims paid per building since {since}',
-      column: 'paid_since_per_building', format: 'usd', method: 'quantile', zeroIsNone: true,
+      column: 'paid_since_per_building', format: 'usdWhole', method: 'quantile', zeroIsNone: true,
       note: 'Dollars paid since {since} divided by all the buildings in the {unit}. As paid, not adjusted for inflation. One storm can dominate a {unit}.' },
   ],
   defaultMetric: 'bshare',
@@ -272,8 +272,8 @@ const CONFIG = {
     tabsLabel: 'Details',
 
     // The line under the name: the whole unit's buildings and structure value.
-    // {buildings} and {value} are replaced (value in billions from $1B, else millions).
-    totals: '{buildings} buildings · {value} value',
+    // {buildings} (with its noun) and {value} are replaced.
+    totals: '{buildings} · {value} value',
 
     // The exposure table. A row is a measure, a column a flood band. Columns
     // <measure>_100, _500, _add500; share: also <measure>_<band>_share, printed
@@ -302,7 +302,8 @@ const CONFIG = {
     },
 
     // The other tabs, in order. rows(p, f, x) returns [[label, text]]: p the
-    // unit's attributes; f the formatters (int, usd, pct1, pct1s, ratio1); x
+    // unit's attributes; f the formatters (int, n(value, one, many) for a count
+    // with its noun, usd, usdWhole, pct1, pct1s, ratio1); x
     // { refDate, firstDate, sinceYear } as short texts (the dates are 'the
     // reference date' and so on until the file has loaded). notes open from the
     // "?" beside the heading. money: the tab's dollar totals, which share one
@@ -313,7 +314,7 @@ const CONFIG = {
         rows(p, f, x) {
           const has = (v) => v !== undefined && v !== null && v !== '';
           const lines = [];
-          lines.push(['On ' + x.refDate, f.int(p.policies_ref || 0) + ' policies']);
+          lines.push(['On ' + x.refDate, f.n(p.policies_ref || 0, 'policy', 'policies')]);
           lines.push(['Rated in the 100-year zone', f.int(p.policies_sfha_ref || 0)]);
           if (has(p.policies_per_100_buildings_100)) {
             const r = Number(p.policies_per_100_buildings_100);
@@ -321,7 +322,7 @@ const CONFIG = {
               f.ratio1(r) + (r >= 100 ? ': many policies per building, not full coverage' : '')]);
           } else {
             lines.push(['Per 100 buildings in the 100-year zone',
-              'Not shown: ' + f.int(p.buildings_100 || 0) + ' buildings in the zone (fewer than 50), ' + f.int(p.policies_sfha_ref || 0) + ' policies']);
+              'Not shown: ' + f.n(p.buildings_100 || 0, 'building', 'buildings') + ' in the zone (fewer than 50), ' + f.n(p.policies_sfha_ref || 0, 'policy', 'policies')]);
           }
           const change = (Number(p.policies_ref) || 0) - (Number(p.policies_first) || 0);
           const sign = change > 0 ? '+' : change < 0 ? '−' : '';
@@ -340,8 +341,8 @@ const CONFIG = {
         rows(p, f, x) {
           const has = (v) => v !== undefined && v !== null && v !== '';
           const lines = [];
-          lines.push(['All years', f.int(p.claims_all || 0) + ' claims, ' + f.usd(p.paid_all || 0) + ' paid']);
-          lines.push(['Since ' + x.sinceYear, f.int(p.claims_since || 0) + ' claims, ' + f.usd(p.paid_since || 0) + ' paid'
+          lines.push(['All years', f.n(p.claims_all || 0, 'claim', 'claims') + ', ' + f.usd(p.paid_all || 0) + ' paid']);
+          lines.push(['Since ' + x.sinceYear, f.n(p.claims_since || 0, 'claim', 'claims') + ', ' + f.usd(p.paid_since || 0) + ' paid'
             + (has(p.paid_since_per_building) ? ' (' + f.usdWhole(p.paid_since_per_building) + ' per building)' : '')]);
           lines.push(['Largest year', has(p.top_year) ? Math.round(Number(p.top_year)) + ', ' + f.usd(p.top_year_paid || 0) + ' paid' : 'No claims']);
           return lines;
@@ -421,7 +422,9 @@ const CONFIG = {
     intro: 'Ranked by {metric}{band}. Choose a {unit} here, or click one on the map, to see its flood exposure and insurance.',
     introAsc: 'Smallest first (the steepest fall).',
     count: '{n} {units} have any in this band.',
+    countOne: '{n} {unit} has any in this band.',
     countFixed: '{n} of {total} {units} have a value.',
+    countFixedOne: '{n} of {total} {units} has a value.',
     listLabel: '{Units} ranked by {metric}{band}',
     empty: 'No {unit} has any in this band.',
     notShown: 'Not shown',
@@ -430,7 +433,7 @@ const CONFIG = {
     // Under the list: what could not be placed in a unit (see the not-assigned file)
     notAssignedShort: 'Some records are not placed in a {unit}.',
     notAssignedHelpLabel: 'About the records not placed',
-    notAssigned: 'Not placed in a {unit}: {claims} claims ({paid} paid, all years); {policies_first} policies on {first_date}, {policies_ref} on {ref_date}. These have no shape on the map; see About.',
+    notAssigned: 'Not placed in a {unit}: {claims} ({paid} paid, all years); {policies_first} on {first_date}, {policies_ref} on {ref_date}. These have no shape on the map; see About.',
     notAssignedFailed: 'The file of records not placed in a {unit} did not load.',
   },
 
@@ -465,7 +468,7 @@ const CONFIG = {
       ] },
       { heading: 'Not placed in a {unit}', paragraphs: [
         'Some policies and claims have a county but not a census tract that could be split across {units} (older tract codes, or no block group). They are not spread across {units}: they are counted for the county only, and have no shape on the map. Records with no county at all, or in a county outside the area, are in no total (about 1 percent of the claims in Rhode Island).',
-      ], perCounty: '{name}, not assigned to a {unit}: {claims_all} claims, {paid_all} paid (all years); {policies_first} policies on {first_date}, {policies_ref} on {ref_date}.' },
+      ], perCounty: '{name}, not assigned to a {unit}: {claims_all}, {paid_all} paid (all years); {policies_first} on {first_date}, {policies_ref} on {ref_date}.' },
       { heading: 'Data and vintages', paragraphs: [
         'Structures, value and population: USACE National Structure Inventory (NSI), 2026 release. Value is a modeled depreciated replacement cost without land, not an assessed or market value. Population is a modeled estimate for 2 AM (night) and 2 PM (day), split into under 65 and aged 65 and over; the map shows both.',
         'Building outlines: USA Structures (FEMA and Oak Ridge National Laboratory). In Rhode Island about 79 percent are mapped from 2025 imagery, and the rest from older imagery, mostly 2011 and 2019, so newer buildings may be missing. Outlines are approximate and can be offset by a few metres from the imagery. Each NSI point is linked to the outline that contains it or, failing that, the nearest one within 20 metres.',

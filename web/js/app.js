@@ -29,18 +29,22 @@
   });
 
   // ------------------------------------------------------------ formatting
-  const sig3 = (x) => String(parseFloat(x.toPrecision(3)));
+  // Dollar totals are in millions, or billions from $1B, with two decimals. An
+  // amount too small to show says so rather than reading as zero.
+  const inUnit = (v, size, letter) => {
+    const n = Number(v) / size;
+    return n > 0 && n < 0.005 ? '<$0.01' + letter : '$' + n.toFixed(2) + letter;
+  };
+  const whole = (v) => '$' + Math.round(Number(v)).toLocaleString('en-US');
+  const count = (v) => Math.round(Number(v)).toLocaleString('en-US');
   const FORMATS = {
-    int: (v) => Math.round(Number(v)).toLocaleString('en-US'),
-    usd: (v) => {
-      const n = Number(v), a = Math.abs(n);
-      if (a >= 1e9) return '$' + sig3(n / 1e9) + 'B';
-      if (a >= 1e6) return '$' + sig3(n / 1e6) + 'M';
-      if (a >= 1e3) return '$' + sig3(n / 1e3) + 'K';
-      return '$' + Math.round(n);
-    },
-    usdM: (v) => '$' + (Number(v) / 1e6).toFixed(1) + 'M',
-    usdB: (v) => '$' + (Number(v) / 1e9).toFixed(2) + 'B',
+    int: count,
+    // a count with its noun: "1 claim", "2 claims" (by the number as shown)
+    n: (v, one, many) => count(v) + ' ' + (Math.round(Number(v)) === 1 ? one : many),
+    usd: (v) => (Number(v) >= 1e9 ? FORMATS.usdB(v) : FORMATS.usdM(v)),
+    usdM: (v) => inUnit(v, 1e6, 'M'),
+    usdB: (v) => inUnit(v, 1e9, 'B'),
+    usdWhole: whole,       // for amounts per building
     pct1: (v) => Number(v).toFixed(1) + '%',
     pct1s: (v) => {
       const n = Number(v);
@@ -50,10 +54,7 @@
   };
 
   // Whole numbers and whole dollars, for popups
-  const FORMATS_FULL = {
-    int: (v) => Math.round(Number(v)).toLocaleString('en-US'),
-    usd: (v) => '$' + Math.round(Number(v)).toLocaleString('en-US'),
-  };
+  const FORMATS_FULL = { int: count, usd: whole };
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function dateText(iso) {
@@ -834,12 +835,13 @@
       if (s.perCounty) {
         if (notAssigned && notAssigned.rows.length) {
           const ul = el('ul');
+          const paid = sharedUnit(notAssigned.rows.map((r) => r.paid_all));
           for (const r of notAssigned.rows) {
             const line = fill(s.perCounty)
               .replace('{name}', r.unit_name)
-              .replace('{claims_all}', FORMATS.int(r.claims_all))
-              .replace('{paid_all}', FORMATS.usd(r.paid_all))
-              .replace('{policies_first}', FORMATS.int(r.policies_first))
+              .replace('{claims_all}', FORMATS.n(r.claims_all, 'claim', 'claims'))
+              .replace('{paid_all}', paid(r.paid_all))
+              .replace('{policies_first}', FORMATS.n(r.policies_first, 'policy', 'policies'))
               .replace('{policies_ref}', FORMATS.int(r.policies_ref));
             ul.appendChild(el('li', null, line));
           }
@@ -960,8 +962,8 @@
     // One unit for a row of dollars: billions if any value is $1B or more
     const rowFormat = (r) => {
       if (r.format !== 'usdRow') return r.format;
-      const billions = C.bands.some((b) => valueOf(props, r.measure + '_' + b.suffix) >= 1e9);
-      return billions ? 'usdB' : 'usdM';
+      const values = C.bands.map((b) => valueOf(props, r.measure + '_' + b.suffix));
+      return values.some((v) => v >= 1e9) ? 'usdB' : 'usdM';
     };
     for (const r of T.rows) {
       const row = el('tr');
@@ -978,18 +980,11 @@
     return [table, headed(el('p', 'tp-note', fill(T.legend)), T.helpLabel, T.help)];
   }
 
-  // One unit for a tab's dollar totals: billions if any of the columns is $1B or
-  // more, otherwise millions, two decimals. An amount too small to show says so
-  // rather than reading as zero.
-  function moneyFormats(props, columns) {
-    const billions = columns.some((col) => valueOf(props, col) >= 1e9);
-    const [size, letter] = billions ? [1e9, 'B'] : [1e6, 'M'];
-    const usd = (v) => {
-      const n = Number(v) / size;
-      return n > 0 && n < 0.005 ? '<$0.01' + letter : '$' + n.toFixed(2) + letter;
-    };
-    return Object.assign({}, FORMATS, { usd, usdWhole: FORMATS_FULL.usd });
-  }
+  // One unit for a group of dollar totals: billions if any of them is $1B or
+  // more, otherwise millions
+  const sharedUnit = (values) => (values.some((v) => Number(v) >= 1e9) ? FORMATS.usdB : FORMATS.usdM);
+  const moneyFormats = (props, columns) =>
+    Object.assign({}, FORMATS, { usd: sharedUnit(columns.map((col) => valueOf(props, col))) });
 
   function sectionPane(props, s) {
     const t = tokens();
@@ -1017,8 +1012,8 @@
     if (props.unit_lsad) title.append(' ', el('span', 'tp-type', '(' + props.unit_lsad + ')'));
     const value = valueOf(props, 'value_all');
     $('town-totals').textContent = P.totals
-      .replace('{buildings}', FORMATS.int(valueOf(props, 'buildings_all')))
-      .replace('{value}', FORMATS[value >= 1e9 ? 'usdB' : 'usdM'](value));
+      .replace('{buildings}', FORMATS.n(valueOf(props, 'buildings_all'), 'building', 'buildings'))
+      .replace('{value}', FORMATS.usd(value));
     $('town-kind').textContent = P.kindNotes[props.unit_kind] || '';
 
     const panes = [exposurePane(props, band)].concat(P.sections.map((s) => sectionPane(props, s)));
@@ -1079,8 +1074,9 @@
       .sort((a, b) => sign * (a.v - b.v) || byName(a, b));
     const notShown = metric.missing ? rows.filter((r) => r.v === null).sort(byName) : [];
     $('ranking-count').textContent = fill(!ranked.length ? R.empty
-      : (metric.kind === 'band' ? R.count.replace('{n}', ranked.length)
-        : R.countFixed.replace('{n}', ranked.length).replace('{total}', rows.length)));
+      : (metric.kind === 'band' ? (ranked.length === 1 ? R.countOne : R.count)
+        : (ranked.length === 1 ? R.countFixedOne : R.countFixed))
+        .replace('{n}', ranked.length).replace('{total}', rows.length));
 
     const list = $('ranking-list');
     list.setAttribute('aria-label', text(R.listLabel));
@@ -1112,9 +1108,9 @@
     $('ranking-note-help').hidden = !notAssigned;
     if (notAssigned) {
       notAssignedHelp.set([fill(R.notAssigned)
-        .replace('{claims}', FORMATS.int(notAssigned.claims_all))
+        .replace('{claims}', FORMATS.n(notAssigned.claims_all, 'claim', 'claims'))
         .replace('{paid}', FORMATS.usd(notAssigned.paid_all))
-        .replace('{policies_first}', FORMATS.int(notAssigned.policies_first))
+        .replace('{policies_first}', FORMATS.n(notAssigned.policies_first, 'policy', 'policies'))
         .replace('{policies_ref}', FORMATS.int(notAssigned.policies_ref))]);
     }
     markRanking();
@@ -1199,7 +1195,7 @@
       choro.appendChild(legendRow('swatch', color, text));
     });
     if (metric.missing && nMissing > 0) {
-      choro.appendChild(legendRow('hatch', ch.noValueColor, fill(metric.missing.replace('{n}', nMissing))));
+      choro.appendChild(legendRow('hatch', ch.noValueColor, fill(metric.missing.replace('{n} {units}', nMissing === 1 ? '1 {unit}' : nMissing + ' {units}'))));
     }
     choro.appendChild(legendRow('line', C.aoiOutline.color, C.aoiOutline.legend));
     box.appendChild(choro);
