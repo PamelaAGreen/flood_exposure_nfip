@@ -254,11 +254,31 @@ layers:
     layer: none        # JSON table, no geometry, not tiled
     card: none
 
+  # The timeline under the map: claims, dollars paid and policies in force by
+  # year, for each town and for the whole area (unit_id 'AOI', which includes
+  # the records not placed in a town). Every total is in
+  # transform/65_unit_timeline.sql.
+  - name: unit_timeline
+    source: lake.unit_timeline
+    filter: none
+    columns:
+      - unit_id
+      - year
+      - {name: claims, round: 0}
+      - {name: paid, round: 0}
+      - {name: policies, round: 0}
+    output:
+      format: json
+      path: web/data/unit_timeline.json
+    layer: none        # JSON table, no geometry, not tiled
+    card: none
+
 notes: >
   Row counts at design time: huc12 76, huc12_occupancy 387, flood_zones 7,187,
   gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,549, buildings
-  397,288, aoi_outline 1, towns 39, unit_not_assigned 5. The map uses towns,
-  flood_zones, structures, buildings, aoi_outline and unit_not_assigned; the
+  397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960.
+  The map uses towns, flood_zones, structures, buildings, aoi_outline,
+  unit_not_assigned and unit_timeline; the
   huc12, huc12_occupancy and gauges entries stay so a gauge or subbasin map
   can be rebuilt from them, but their files are no longer in web/data/.
   The dollar columns are USACE modeled estimates (val_struct, val_cont), not
