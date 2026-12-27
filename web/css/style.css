@@ -61,7 +61,8 @@ body {
   flex: 1;
   min-height: 0;
 }
-#map { flex: 1; min-width: 0; }
+#map { flex: 1; min-width: 0; min-height: 0; }
+.map-column { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .panels { display: contents; }
 
 .panel {
@@ -427,11 +428,74 @@ select {
 .about ul { margin: 0.3rem 0; padding-left: 1.2rem; font-size: 0.9rem; line-height: 1.5; }
 .about a, .popup a { color: var(--accent); }
 
+/* ---- Timeline strip ---- */
+.timeline {
+  position: relative;      /* holds the screen-reader table inside the strip */
+  flex: none;
+  min-height: 140px;       /* grows if the caveat needs another line */
+  padding: 0.2rem 0.75rem 0;
+  background: var(--panel-bg);
+  border-top: 1px solid var(--line);
+}
+.timeline.is-closed { min-height: 0; padding-bottom: 0.2rem; }
+.tl-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 1.5rem; }
+.tl-head h2 { margin: 0; font-size: 0.85rem; line-height: 1.2; }
+.tl-head button {
+  flex: none;
+  padding: 0.05rem 0.6rem;
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  cursor: pointer;
+}
+.tl-wrap { position: relative; }
+#tl-chart { height: 99px; cursor: crosshair; }
+#tl-chart:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
+#tl-chart svg { display: block; font-size: 11px; fill: var(--muted); }
+.tl-label { font-weight: 600; fill: var(--ink); }
+/* claims paid teal, policies orange: neither is the purple of the town shading */
+#tl-chart .tl-paid { fill: #0f766e; }
+#tl-chart .tl-pol { fill: #b45309; }
+.tl-axis-paid { stroke: #0f766e; }
+.tl-axis-pol { stroke: #b45309; }
+.tl-base { stroke: var(--line); }
+.tl-bar { fill: #0f766e; }
+.tl-line { fill: none; stroke: #b45309; stroke-width: 1.8; }
+.tl-halo { fill: none; stroke: #fff; stroke-width: 4; }
+.tl-part { stroke-dasharray: 3 2; }
+.tl-dot { fill: #b45309; }
+.tl-open { fill: #fff; stroke: #b45309; stroke-width: 1.4; }
+.tl-mark { fill: #dfe8f4; }
+.tl-tip {
+  position: absolute;
+  top: 12px;
+  z-index: 3;
+  padding: 0.3rem 0.55rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  background: var(--panel-bg);
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+.tl-tip p { margin: 0; }
+.tl-tip p:first-child { font-weight: 700; }
+.tl-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.tl-foot p { margin: 0; font-size: 0.7rem; line-height: 1.25; color: var(--muted); }
+.tl-foot .help { width: 1.2rem; height: 1.2rem; font-size: 0.72rem; }
+
 /* ---- Phone: map on top, the two panels scrolling together underneath ---- */
 @media (max-width: 720px) {
   .app-main { flex-direction: column; }
-  #map { flex: 1 1 0; min-height: 12rem; }
+  .map-column { flex: 1 1 0; min-height: 12rem; }
+  .timeline { min-height: 0; margin: 0.6rem 0 0; padding: 0.3rem 0 0.4rem; }
   .panels {
+    position: relative;    /* keeps screen-reader text inside the scroller */
     display: block;
     flex: none;
     max-height: 46dvh;

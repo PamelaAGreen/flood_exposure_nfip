@@ -14,6 +14,11 @@
   let notAssigned = null;      // the not-assigned file, summed (null until loaded)
   let notAssignedFailed = false;
   let current = null;          // the last computed classes, used by the legend and the ranked list
+  let timeline = null;         // the strip under the map (timeline.js)
+  let aoiName = null;          // the area's name, from the outline's tiles
+  const P = C.townPanel;
+  let selected = null;         // unit_id of the selected unit
+  const isPhone = () => window.matchMedia(P.phoneMedia).matches;
 
   // ---------------------------------------------------------------- errors
   // Failures are shown in the panel and logged. Nothing is swallowed.
@@ -228,6 +233,39 @@
       firstDate: rows.length ? rows[0].first_date : null,
       sinceYear: rows.length ? rows[0].since_year : null,
     };
+  }
+
+  // The area's name is on its outline (transform 50 takes it from the lake):
+  // 'rhode_island' is shown as 'Rhode Island'
+  async function loadAoiName(pm, layerName) {
+    const header = await pm.getHeader();
+    const range = tileRange(header, header.minZoom);
+    const tile = await pm.getZxy(header.minZoom, range.x0, range.y0);
+    const found = tile ? decodeTileAttributes(tile.data, layerName) : [];
+    if (!found.length || !found[0].name) throw new Error('No area name in ' + C.sources.aoi_outline.url);
+    return String(found[0].name).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+  }
+
+  // ------------------------------------------------------------- timeline
+  // Under the map on a wide screen. On a phone: under Selection, or, while a
+  // unit is selected, at the bottom of its details sheet.
+  function placeTimeline() {
+    const strip = $('timeline');
+    if (!isPhone()) {
+      if (strip.parentElement !== $('map-column')) $('map-column').appendChild(strip);
+    } else if (selected) {
+      if (strip.parentElement !== $('town')) $('town').appendChild(strip);
+    } else {
+      const selection = document.querySelector('.selection');
+      if (selection.nextElementSibling !== strip) selection.after(strip);
+    }
+  }
+
+  function showTimeline() {
+    placeTimeline();
+    const props = selected && towns.get(selected);
+    if (props) timeline.show(selected, props.unit_name || selected);
+    else timeline.show(C.timeline.aoiId, aoiName);
   }
 
   // ------------------------------------------------------ values and classes
@@ -538,6 +576,15 @@
     toggle.addEventListener('click', () => open(toggle.getAttribute('aria-expanded') !== 'true'));
     open(!isPhone() || C.ranking.openOnPhone);
 
+    timeline = window.Timeline.create({
+      config: C.timeline,
+      formats: FORMATS,
+      dates: () => ({ refDate: notAssigned && notAssigned.refDate, dateText }),
+    });
+    makeHelp($('tl-help'), C.timeline.helpLabel).set(C.timeline.help);
+    window.matchMedia(P.phoneMedia).addEventListener('change', () => { if (towns) placeTimeline(); });
+    placeTimeline();
+
     buildAbout();
   }
 
@@ -815,6 +862,21 @@
     }
   }
 
+  // MapLibre opens a compact attribution the first time it fills it; close it
+  // that once, so only the "i" button shows until it is clicked
+  function collapseAttribution() {
+    const box = $('map').querySelector('.maplibregl-ctrl-attrib');
+    const close = () => {
+      if (!box.classList.contains('maplibregl-compact-show')) return false;
+      box.classList.remove('maplibregl-compact-show');
+      box.removeAttribute('open');
+      return true;
+    };
+    if (close()) return;
+    new MutationObserver((changes, watcher) => { if (close()) watcher.disconnect(); })
+      .observe(box, { attributes: true, attributeFilter: ['class'] });
+  }
+
   // ------------------------------------------------------------------- about
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -885,9 +947,6 @@
   // Click a unit: its name and type, then tabs: the exposure table (every band
   // and the whole unit), insurance and claims. All text is in config.js
   // (townPanel); DOM nodes are built with textContent, never HTML strings.
-  const P = C.townPanel;
-  let selected = null;           // unit_id of the selected unit
-  const isPhone = () => window.matchMedia(P.phoneMedia).matches;
   const tabNames = () => [P.exposure.tab].concat(P.sections.map((s) => s.tab));
 
   function buildTabs() {
@@ -1000,6 +1059,7 @@
 
   function renderTown() {
     markRanking();
+    showTimeline();
     const section = $('town');
     const props = selected && towns.get(selected);
     document.querySelector('.panel-right').classList.toggle('has-town', !!props);
@@ -1268,6 +1328,7 @@
       attributionControl: false,
     });
     map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: C.attribution }));
+    collapseAttribution();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
 
@@ -1291,8 +1352,10 @@
     });
 
     const townsReady = loadTowns(files[C.choropleth.source], C.sources[C.choropleth.source].layer);
+    const nameReady = loadAoiName(files.aoi_outline, C.sources.aoi_outline.layer);
     await new Promise((resolve) => map.on('load', resolve));
     towns = await townsReady;
+    aoiName = await nameReady;
 
     addImagery();
     addMapLayers(urls);
@@ -1301,6 +1364,12 @@
     addPopups();
     addTownClick();
     update();
+
+    // The timeline's rows: a failure is shown, and the map goes on
+    fetchJson(C.timeline.url).then((rows) => timeline.setRows(rows)).catch((err) => {
+      showError(C.timeline.loadFailed + ': ' + err.message, err);
+      $('tl-caveat').textContent = C.timeline.loadFailed + '.';
+    });
 
     // Handles for testing
     window.floodMap = {

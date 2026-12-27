@@ -137,6 +137,35 @@ const CONFIG = {
   // The file also carries the dates that label the policy and claims windows.
   notAssigned: { url: 'data/unit_not_assigned.json' },
 
+  // The strip under the map: claims paid and policies in force by year, for the
+  // whole area or the selected unit (rows from transform 65; aoiId is the whole
+  // area's unit_id). Its name in the title is the one on the area outline, which
+  // comes from the lake. {name} and {first_policy_year} are replaced.
+  timeline: {
+    url: 'data/unit_timeline.json',
+    aoiId: 'AOI',
+    title: 'NFIP claims paid and policies in force by year: {name}',
+    paidLabel: 'Claims paid',
+    policiesLabel: 'Policies in force',
+    notAvailable: 'not available',
+    noPolicies: 'Policies: not available',
+    partYear: 'part year',
+    yearStep: 10,                 // label every tenth year on the year axis
+    referenceDate: 'the reference date',
+    hide: 'Hide',
+    show: 'Show',
+    keys: 'Use the left and right arrow keys to read a year.',
+    columns: ['Year', 'Claims', 'Claims paid', 'Policies in force'],
+    caveat: 'Dollars as paid, not adjusted for inflation · No policy counts before {first_policy_year} · One storm can dominate a year',
+    helpLabel: 'About this chart',
+    help: [
+      '{Unit} figures are estimates: records are located by census tract and split across the {units}. The whole-area figures also include records not placed in a {unit}.',
+      'Policy counts are those in force on 31 December of each year, and on the latest date for the last year. The counts for 2010 and 2011 may be low by about 1%.',
+      'Claims paid use the left axis and policies in force the right. Both start at zero and change with the selection, so where the line crosses the bars means nothing.',
+    ],
+    loadFailed: 'The timeline data did not load',
+  },
+
   // Flood bands. suffix: the part of a town column name that names the band,
   // as in buildings_<suffix>, buildings_<suffix>_share (configs/_web.yaml).
   bands: [
@@ -465,6 +494,7 @@ const CONFIG = {
       { heading: 'Flood insurance and claims', paragraphs: [
         'Source: FEMA, OpenFEMA NFIP Redacted Policies and Redacted Claims (v3), for the area’s state. Policies in force are policy terms in effect on a date: effective on or before it, ending after it, and not cancelled by it, counted by the number of policies each term stands for. The latest date shown is {ref_date}, the last month-end the policy file covers (FEMA’s file runs about six weeks behind). The first date is {first_date}, the first year-end with a full year of earlier terms behind it; it may be low by about 1 percent.',
         'Claims are all claims filed with a loss in the years shown, including those that paid nothing. Dollars are as paid, in the year of the claim, not adjusted for inflation, so years are not comparable. “Since” means since {since_year}. Latitude and longitude in the claims file are rounded to 0.1 degree, so claims cannot be placed from them.',
+        'Timeline. The chart under the map shows, year by year, claims paid (bars, left axis) and policies in force (line, right axis) for the whole area, or for the {unit} you select. Claims are counted in the year of the loss. Policy counts start at {first_date}; the last point is at {ref_date}, so it may be a part year. The two axes have separate scales, and one storm can dominate a year.',
       ] },
       { heading: 'Not placed in a {unit}', paragraphs: [
         'Some policies and claims have a county but not a census tract that could be split across {units} (older tract codes, or no block group). They are not spread across {units}: they are counted for the county only, and have no shape on the map. Records with no county at all, or in a county outside the area, are in no total (about 1 percent of the claims in Rhode Island).',
