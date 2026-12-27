@@ -44,9 +44,13 @@
 --   pop_night_o65      people at night, 65 and over (pop2amo65): NSI's
 --                      night-time (2 a.m.) population estimates for each
 --                      structure, summed. They are estimates for the
---                      structure, not a count of residents, and the
---                      daytime counts (pop2pm...) are not used.
---   <measure>_share    each of the six measures above as a share of the
+--                      structure, not a count of residents.
+--   pop_day_u65        people in the daytime, under 65 (pop2pmu65), and
+--   pop_day_o65        65 and over (pop2pmo65): NSI's 2 p.m. estimates, summed
+--                      the same way. They count people where they are by day,
+--                      at work or school too, so a unit's day and night totals
+--                      differ.
+--   <measure>_share    each of the eight measures above as a share of the
 --                      unit's total across all bands (so a unit's shares
 --                      sum to 1 over its bands); NULL when the unit's total
 --                      is 0, because a share of nothing is undefined
@@ -88,10 +92,10 @@
 --
 -- COLUMNS: unit_type, unit_id, unit_name, unit_kind, county_fips,
 --   flood_band, buildings, res_buildings, matched_buildings, val_struct,
---   pop_night_u65, pop_night_o65, n_nsi_linked, n_nsi_points, then the six
---   <measure>_share columns (buildings_share, res_buildings_share,
+--   pop_night_u65, pop_night_o65, pop_day_u65, pop_day_o65, n_nsi_linked,
+--   n_nsi_points, then the eight <measure>_share columns (buildings_share, res_buildings_share,
 --   matched_buildings_share, val_struct_share, pop_night_u65_share,
---   pop_night_o65_share).
+--   pop_night_o65_share, pop_day_u65_share, pop_day_o65_share).
 CREATE OR REPLACE TABLE lake.unit_flood_exposure AS
 WITH
 units AS (
@@ -109,7 +113,7 @@ bands AS (
 -- buildings: a point on the surface of each outline, and its county
 bpts AS (
   SELECT b.build_id, s.county_fips, b.flood_band, b.use_type, b.matched,
-         b.val_struct, b.pop2amu65, b.pop2amo65, b.n_nsi,
+         b.val_struct, b.pop2amu65, b.pop2amo65, b.pop2pmu65, b.pop2pmo65, b.n_nsi,
          ST_PointOnSurface(b.geometry) AS pt
   FROM lake.buildings b
   JOIN (SELECT BUILD_ID AS build_id, FIPS AS county_fips FROM lake.silver_usa_structures) s USING (build_id)
@@ -142,6 +146,8 @@ b_agg AS (
          coalesce(sum(p.val_struct ORDER BY p.build_id), 0) AS val_struct,   -- ordered: a float sum in a fixed order is the same every run
          CAST(coalesce(sum(p.pop2amu65), 0) AS BIGINT) AS pop_night_u65,
          CAST(coalesce(sum(p.pop2amo65), 0) AS BIGINT) AS pop_night_o65,
+         CAST(coalesce(sum(p.pop2pmu65), 0) AS BIGINT) AS pop_day_u65,
+         CAST(coalesce(sum(p.pop2pmo65), 0) AS BIGINT) AS pop_day_o65,
          CAST(coalesce(sum(p.n_nsi), 0) AS BIGINT) AS n_nsi_linked
   FROM bpts p
   JOIN b_assigned a USING (build_id)
@@ -189,6 +195,8 @@ grid AS (
          coalesce(a.val_struct, 0) AS val_struct,
          coalesce(a.pop_night_u65, 0) AS pop_night_u65,
          coalesce(a.pop_night_o65, 0) AS pop_night_o65,
+         coalesce(a.pop_day_u65, 0) AS pop_day_u65,
+         coalesce(a.pop_day_o65, 0) AS pop_day_o65,
          coalesce(a.n_nsi_linked, 0) AS n_nsi_linked,
          coalesce(n.n_nsi_points, 0) AS n_nsi_points
   FROM units u
@@ -198,13 +206,15 @@ grid AS (
 )
 SELECT unit_type, unit_id, unit_name, unit_kind, county_fips, flood_band,
        buildings, res_buildings, matched_buildings, val_struct,
-       pop_night_u65, pop_night_o65, n_nsi_linked, n_nsi_points,
+       pop_night_u65, pop_night_o65, pop_day_u65, pop_day_o65, n_nsi_linked, n_nsi_points,
        buildings / nullif(sum(buildings) OVER w, 0) AS buildings_share,
        res_buildings / nullif(sum(res_buildings) OVER w, 0) AS res_buildings_share,
        matched_buildings / nullif(sum(matched_buildings) OVER w, 0) AS matched_buildings_share,
        val_struct / nullif(sum(val_struct) OVER w, 0) AS val_struct_share,
        pop_night_u65 / nullif(sum(pop_night_u65) OVER w, 0) AS pop_night_u65_share,
-       pop_night_o65 / nullif(sum(pop_night_o65) OVER w, 0) AS pop_night_o65_share
+       pop_night_o65 / nullif(sum(pop_night_o65) OVER w, 0) AS pop_night_o65_share,
+       pop_day_u65 / nullif(sum(pop_day_u65) OVER w, 0) AS pop_day_u65_share,
+       pop_day_o65 / nullif(sum(pop_day_o65) OVER w, 0) AS pop_day_o65_share
 FROM grid
 WINDOW w AS (PARTITION BY unit_type, unit_id ORDER BY flood_band ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)   -- fixed order, so the float sums are the same every run
 ORDER BY unit_type, unit_id, flood_band;

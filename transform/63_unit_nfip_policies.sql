@@ -65,8 +65,8 @@
 --   every measure is multiplied by the unit's weight, so policies can be
 --   fractional. A term whose tract is not in the weights (older tract codes)
 --   goes to its county's not-assigned row: unit_type 'county_unassigned',
---   unit_id the county FIPS, unit_name "<county name>, not assigned to a
---   town", unit_kind 'unassigned'. These are never spread across towns.
+--   unit_id the county FIPS, unit_name the county's NAMELSAD ("<name>
+--   County"), unit_kind 'unassigned'. These are never spread across towns.
 --   Placed plus not assigned plus dropped equals the policies in force on each
 --   date, straight from silver.
 --
@@ -193,7 +193,7 @@ by_unit AS (
 by_county AS (
   SELECT 'county_unassigned' AS unit_type,
          n.county_fips AS unit_id,
-         k.NAME || ', not assigned to a town' AS unit_name,
+         k.NAMELSAD AS unit_name,
          'unassigned' AS unit_kind,
          n.county_fips,
          n.as_of_date,
@@ -207,7 +207,7 @@ by_county AS (
          sum(n.premium ORDER BY n.id) AS premium
   FROM not_placed n
   JOIN lake.silver_tiger_counties k ON k.GEOID = n.county_fips
-  GROUP BY n.county_fips, k.NAME, n.as_of_date
+  GROUP BY n.county_fips, k.NAMELSAD, n.as_of_date
 )
 SELECT * FROM by_unit
 UNION ALL

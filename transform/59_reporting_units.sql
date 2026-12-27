@@ -28,8 +28,13 @@
 -- COLUMNS:
 --   unit_type    'county_subdivision'
 --   unit_id      the unit's GEOID
---   unit_name    the unit's NAMELSAD (for example 'Warwick city')
---   unit_kind    government | statistical | administrative | other
+--   unit_name    the unit's plain Census NAME (for example 'Warwick'). Where
+--                a name repeats within the AOI, the county is added
+--                ('<name>, <county> County'); none repeats in Rhode Island. Two
+--                units with the same name in one county would still share it.
+--   unit_lsad    the type word Census puts after the name in NAMELSAD ('city',
+--                'town'); NULL where NAMELSAD does not start with the name
+--   unit_kind   government | statistical | administrative | other
 --   county_fips  the unit's county, 5 digits
 --   geometry     the cartographic boundary polygon, in the stored CRS (4326);
 --                generalized and shoreline-clipped, so for assigning points,
@@ -37,7 +42,11 @@
 CREATE OR REPLACE TABLE lake.reporting_units AS
 SELECT 'county_subdivision' AS unit_type,
        GEOID AS unit_id,
-       NAMELSAD AS unit_name,
+       CASE WHEN count(*) OVER (PARTITION BY NAME) > 1
+            THEN NAME || ', ' || NAMELSADCO
+            ELSE NAME END AS unit_name,
+       CASE WHEN starts_with(NAMELSAD, NAME || ' ')
+            THEN substr(NAMELSAD, length(NAME) + 2) END AS unit_lsad,
        CASE
          WHEN LSAD IN ('43', '44', '25', '21', '47', '37', '49', '39') THEN 'government'
          WHEN LSAD = '22' THEN 'statistical'

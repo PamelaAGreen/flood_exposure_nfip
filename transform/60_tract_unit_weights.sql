@@ -46,7 +46,7 @@
 --   county_fips  its county, the first 5 digits of tract_geoid
 --   unit_type    'county_subdivision'
 --   unit_id      the unit's GEOID
---   unit_name    the unit's NAMELSAD (for example 'Warwick city')
+--   unit_name    the unit's name from transform 59 (for example 'Warwick')
 --   unit_kind    government | statistical | administrative | other (see above)
 --   n_struct     structures counted in this tract and unit (0 for 'area')
 --   weight       share of the tract in this unit, in (0, 1]

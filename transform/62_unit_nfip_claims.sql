@@ -34,7 +34,7 @@
 --   censusGeoid, or whose tract is not in the weights (older tract codes,
 --   from before the 2020 tracts), is not placed in any town. It goes to one
 --   row per county and year with unit_type 'county_unassigned', unit_id the
---   county FIPS and unit_name "<county name>, not assigned to a town". These
+--   county FIPS and unit_name the county's NAMELSAD ("<name> County"). These
 --   are never spread across towns. unit_kind is 'unassigned' and county_fips
 --   is the county.
 --
@@ -127,7 +127,7 @@ by_unit AS (
 by_county AS (
   SELECT 'county_unassigned' AS unit_type,
          n.county_fips AS unit_id,
-         k.NAME || ', not assigned to a town' AS unit_name,
+         k.NAMELSAD AS unit_name,
          'unassigned' AS unit_kind,
          n.county_fips,
          n.year_of_loss,
@@ -139,7 +139,7 @@ by_county AS (
          sum(n.paid_building + n.paid_contents + n.paid_icc ORDER BY n.id) AS paid_total
   FROM not_placed n
   JOIN lake.silver_tiger_counties k ON k.GEOID = n.county_fips
-  GROUP BY n.county_fips, k.NAME, n.year_of_loss
+  GROUP BY n.county_fips, k.NAMELSAD, n.year_of_loss
 )
 SELECT * FROM by_unit
 UNION ALL

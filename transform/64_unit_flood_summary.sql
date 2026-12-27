@@ -31,13 +31,15 @@
 --                   "People at night in ..."
 --   people_o65_*    people at night, 65 and over. "People 65 and over at night
 --                   in ..."
+--   people_day_*    people in the daytime (NSI 2 p.m.), all ages (pop_day_u65
+--                   + pop_day_o65). "People by day in ..."
 --   TOTALS AND SHARES (added for the map, so no rule is computed in the
---   browser). buildings_all, people_all and value_all are the town's totals
---   over ALL bands, OUTSIDE included (the same measures as above). For
---   buildings, people and value there are nine shares, in percent (0 to 100):
+--   browser). buildings_all, people_all, people_day_all and value_all are the
+--   town's totals over ALL bands, OUTSIDE included (the same measures as above). For
+--   buildings, people (night), people by day and value there are twelve shares, in percent (0 to 100):
 --   <measure>_100_share, <measure>_add500_share and <measure>_500_share =
 --   100 x the band's amount / the town's total (buildings_all, people_all,
---   value_all). NULL when the total is 0, and on the county rows. Map labels:
+--   value_all; people_day_all for the daytime ones). NULL when the total is 0, and on the county rows. Map labels:
 --   "Share of the town's buildings (people, structure value) in the ... zone".
 --   They let a small town and a large one be compared: a count follows the
 --   size of the town, a share does not.
@@ -147,12 +149,16 @@
 --
 -- GEOMETRY: the unit polygon from lake.reporting_units, in the stored CRS,
 --   NULL on the county rows.
+--   bbox_xmin, bbox_ymin, bbox_xmax, bbox_ymax are that polygon's bounding box
+--   in the stored CRS (longitude, latitude), for the map to zoom to a town. NULL
+--   on the county rows.
 --
 -- ORDERED SUMS: every float sum is sum(x ORDER BY ...) in a fixed order, so a
 --   rerun gives the same last digits (a parallel float sum has no fixed order).
 --
 -- UNIT COLUMNS: unit_type, unit_id, unit_name, unit_kind, county_fips, as in
---   transforms 61 to 63.
+--   transforms 61 to 63, plus unit_lsad from transform 59 (NULL on the county
+--   rows).
 --
 -- WHAT IT HELD AT DESIGN TIME (Rhode Island, 2026-12-24): 44 rows, 39 towns and
 --   5 county rows; reference date 2026-09-30, first date 2010-12-31, since_year
@@ -190,6 +196,9 @@ expo AS (
          coalesce(sum(pop_night_u65 + pop_night_o65 ORDER BY flood_band) FILTER (WHERE flood_band = '0.2 PCT'), 0) AS people_add500,
          coalesce(sum(pop_night_o65 ORDER BY flood_band) FILTER (WHERE flood_band = 'SFHA'), 0) AS people_o65_100,
          coalesce(sum(pop_night_o65 ORDER BY flood_band) FILTER (WHERE flood_band = '0.2 PCT'), 0) AS people_o65_add500,
+         coalesce(sum(pop_day_u65 + pop_day_o65 ORDER BY flood_band) FILTER (WHERE flood_band = 'SFHA'), 0) AS people_day_100,
+         coalesce(sum(pop_day_u65 + pop_day_o65 ORDER BY flood_band) FILTER (WHERE flood_band = '0.2 PCT'), 0) AS people_day_add500,
+         coalesce(sum(pop_day_u65 + pop_day_o65 ORDER BY flood_band), 0) AS people_day_all,
          coalesce(sum(buildings ORDER BY flood_band), 0) AS buildings_all,
          coalesce(sum(pop_night_u65 + pop_night_o65 ORDER BY flood_band), 0) AS people_all,
          coalesce(sum(val_struct ORDER BY flood_band), 0) AS value_all
@@ -219,12 +228,12 @@ top AS (
   QUALIFY row_number() OVER (PARTITION BY unit_type, unit_id ORDER BY paid_total DESC, year_of_loss) = 1
 ),
 towns AS (
-  SELECT u.unit_type, u.unit_id, u.unit_name, u.unit_kind, u.county_fips, u.geometry
+  SELECT u.unit_type, u.unit_id, u.unit_name, u.unit_lsad, u.unit_kind, u.county_fips, u.geometry
   FROM lake.reporting_units u
   WHERE (u.unit_type, u.unit_id) IN (SELECT unit_type, unit_id FROM lake.unit_flood_exposure)
 ),
 counties AS (
-  SELECT unit_type, unit_id, min(unit_name) AS unit_name, min(unit_kind) AS unit_kind,
+  SELECT unit_type, unit_id, min(unit_name) AS unit_name, NULL::VARCHAR AS unit_lsad, min(unit_kind) AS unit_kind,
          min(county_fips) AS county_fips, NULL::GEOMETRY AS geometry
   FROM (SELECT unit_type, unit_id, unit_name, unit_kind, county_fips FROM lake.unit_nfip_claims
         UNION ALL
@@ -237,19 +246,23 @@ units AS (
   UNION ALL
   SELECT * FROM counties
 )
-SELECT u.unit_type, u.unit_id, u.unit_name, u.unit_kind, u.county_fips,
+SELECT u.unit_type, u.unit_id, u.unit_name, u.unit_lsad, u.unit_kind, u.county_fips,
        e.buildings_100, e.buildings_add500, e.buildings_100 + e.buildings_add500 AS buildings_500,
        e.res_buildings_100, e.res_buildings_add500, e.res_buildings_100 + e.res_buildings_add500 AS res_buildings_500,
        e.value_100, e.value_add500, e.value_100 + e.value_add500 AS value_500,
        e.people_100, e.people_add500, e.people_100 + e.people_add500 AS people_500,
        e.people_o65_100, e.people_o65_add500, e.people_o65_100 + e.people_o65_add500 AS people_o65_500,
-       e.buildings_all, e.people_all, e.value_all,
+       e.people_day_100, e.people_day_add500, e.people_day_100 + e.people_day_add500 AS people_day_500,
+       e.buildings_all, e.people_all, e.people_day_all, e.value_all,
        100 * e.buildings_100 / nullif(e.buildings_all, 0) AS buildings_100_share,
        100 * e.buildings_add500 / nullif(e.buildings_all, 0) AS buildings_add500_share,
        100 * (e.buildings_100 + e.buildings_add500) / nullif(e.buildings_all, 0) AS buildings_500_share,
        100 * e.people_100 / nullif(e.people_all, 0) AS people_100_share,
        100 * e.people_add500 / nullif(e.people_all, 0) AS people_add500_share,
        100 * (e.people_100 + e.people_add500) / nullif(e.people_all, 0) AS people_500_share,
+       100 * e.people_day_100 / nullif(e.people_day_all, 0) AS people_day_100_share,
+       100 * e.people_day_add500 / nullif(e.people_day_all, 0) AS people_day_add500_share,
+       100 * (e.people_day_100 + e.people_day_add500) / nullif(e.people_day_all, 0) AS people_day_500_share,
        100 * e.value_100 / nullif(e.value_all, 0) AS value_100_share,
        100 * e.value_add500 / nullif(e.value_all, 0) AS value_add500_share,
        100 * (e.value_100 + e.value_add500) / nullif(e.value_all, 0) AS value_500_share,
@@ -270,6 +283,8 @@ SELECT u.unit_type, u.unit_id, u.unit_name, u.unit_kind, u.county_fips,
        coalesce(c.paid_since, 0) AS paid_since,
        CASE WHEN e.buildings_all > 0 THEN coalesce(c.paid_since, 0) / e.buildings_all END AS paid_since_per_building,
        t.top_year, t.top_year_paid,
+       ST_XMin(u.geometry) AS bbox_xmin, ST_YMin(u.geometry) AS bbox_ymin,
+       ST_XMax(u.geometry) AS bbox_xmax, ST_YMax(u.geometry) AS bbox_ymax,
        u.geometry
 FROM units u
 LEFT JOIN expo e USING (unit_type, unit_id)
