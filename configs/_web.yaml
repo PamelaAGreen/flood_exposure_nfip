@@ -170,6 +170,7 @@ layers:
     columns:
       - unit_id
       - unit_name
+      - unit_lsad
       - unit_kind
       - {name: buildings_100, round: 0}
       - {name: buildings_add500, round: 0}
@@ -183,11 +184,15 @@ layers:
       - {name: people_100, round: 0}
       - {name: people_add500, round: 0}
       - {name: people_500, round: 0}
+      - {name: people_day_100, round: 0}
+      - {name: people_day_add500, round: 0}
+      - {name: people_day_500, round: 0}
       - {name: people_o65_100, round: 0}
       - {name: people_o65_add500, round: 0}
       - {name: people_o65_500, round: 0}
       - {name: buildings_all, round: 0}
       - {name: people_all, round: 0}
+      - {name: people_day_all, round: 0}
       - {name: value_all, round: 0}
       - {name: buildings_100_share, round: 1}
       - {name: buildings_add500_share, round: 1}
@@ -195,6 +200,9 @@ layers:
       - {name: people_100_share, round: 1}
       - {name: people_add500_share, round: 1}
       - {name: people_500_share, round: 1}
+      - {name: people_day_100_share, round: 1}
+      - {name: people_day_add500_share, round: 1}
+      - {name: people_day_500_share, round: 1}
       - {name: value_100_share, round: 1}
       - {name: value_add500_share, round: 1}
       - {name: value_500_share, round: 1}
@@ -211,6 +219,10 @@ layers:
       - {name: paid_since_per_building, round: 0}
       - top_year
       - {name: top_year_paid, round: 0}
+      - bbox_xmin
+      - bbox_ymin
+      - bbox_xmax
+      - bbox_ymax
     output:
       format: pmtiles
       path: web/data/towns.pmtiles
