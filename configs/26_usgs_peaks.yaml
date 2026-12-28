@@ -1,0 +1,64 @@
+name: usgs_peaks
+description: USGS annual peak flow and gage height (every record and field) for the USGS sites of the NWS gauges, from the Water Data APIs peaks collection.
+
+tool: python
+
+source:
+  url: https://api.waterdata.usgs.gov/ogcapi/v1/collections/peaks/items
+  script: scripts/flood_gauges.py
+  kind: usgs_peaks
+  limit: 10000                 # page size; one request per site, and a "next" link fails the run
+
+filter:
+  bbox: none
+  # every site that config 25 lists with a USGS number; which gauges count
+  # (flood stages, inside the AOI) is decided in transform/
+  sites_from: silver_nws_gauges
+  site_column: usgsId
+  site_prefix: "USGS-"         # monitoring_location_id is the prefix + the number
+
+integer: [water_year, year, month, day, peak_since]   # every other field lands as text
+
+check:
+  unique_key: [id]
+
+output:
+  dir: data/bronze
+  file: bronze_usgs_peaks.parquet
+  format: parquet              # a table, no geometry column
+
+crs:
+  storage: none
+  native: EPSG:4326            # of the site point, kept as GeoJSON text in geometry
+
+silver:
+  cast: "value:DOUBLE,time:DATE"
+  sort: "monitoring_location_id,parameter_code,water_year,time,id"
+
+notes: >
+  Not in the nightly. Run by hand, after config 25 is in the lake:
+  scripts/01_ingest_bronze.sh usgs_peaks
+  The USGS key comes from the environment or the USGS_API_KEY= line of .env,
+  and is sent as the X-Api-Key header. It is never in a config or a URL.
+  What a peak is: the highest flow (parameter_code 00060, ft^3/s) or gage
+  height (00065, ft) of a water year, 1 October to 30 September, named for
+  the year it ends in. The two are separate rows and may not happen at the
+  same time. A water year can have two gage-height rows: the stage at the
+  peak flow (qualifier NOTMAXGH or GHNOTASSCPKQ where it says so) and the
+  year's maximum stage, so take the highest.
+  Unknown dates: month, day or time_of_day is null when unknown. time is still
+  a full date then; in the two rows seen with day null it is the 1st of the
+  month. So a row with a null month or day must never be matched to an
+  episode by date.
+  qualifier is a list, landed as JSON text (BACKWATER, ESTIMATED, DIFFDATUM,
+  HISTORIC, UNKNOWNREGULATION and others). value is text, as delivered.
+  peak_since, where set, marks the highest value since that year.
+  Datum (checked 2026-12-28): NWS observed stage equals USGS gage height at
+  the same moments at all 21 sites, so both use the same gauge zero today.
+  Old peaks are not shown to be on that zero: USGS flags a different datum
+  (DIFFDATUM) only at 01114000, water years 1964-1973, and NWS historic
+  crests agree with these peaks within 0.02 ft in 385 of 409 matched cases,
+  the largest gap being 0.70 ft. The gauge elevations NWS publishes differ
+  from USGS's at several sites, so do not use them to convert gage heights.
+  last_modified can change without the measurement changing, which makes a
+  new bronze file.
