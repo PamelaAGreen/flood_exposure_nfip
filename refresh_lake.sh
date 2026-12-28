@@ -12,6 +12,7 @@
 #   scripts/03_build_datalake.sh refresh silver_nws_forecast_zones
 #   scripts/03_build_datalake.sh refresh silver_gnis_places
 #   scripts/03_build_datalake.sh refresh silver_nws_gauges
+#   scripts/03_build_datalake.sh refresh silver_usgs_peaks
 set -e
 cd "$(dirname "$0")"
 
