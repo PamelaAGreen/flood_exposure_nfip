@@ -82,7 +82,8 @@
     return {
       damage_missing_pct: percent('damage_missing_pct'),
       damage_zero: stormSummary && stormSummary.damage_zero_from
-        ? C.stormSummary.zeroFrom.replace('{year}', String(stormSummary.damage_zero_from)) : '',
+        ? C.stormSummary.zeroFrom.replace('{year}', String(stormSummary.damage_zero_from))
+          .replace('{claims}', stormSummary.claims_paid_since_zero === true ? C.stormSummary.claimsPaid : '') : '',
       name_agree_pct: percent('name_agree_pct'),
       name_near_agree_pct: percent('name_near_agree_pct'),
       ref_date: na && na.refDate ? dateText(na.refDate) : 'the reference date',

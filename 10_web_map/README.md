@@ -88,7 +88,7 @@ Used by this step (elsewhere in the repo):
 
 ## The web layers
 
-Ten files in `web/data/`, 58,014,513 bytes (55.33 MB) in all. 1 MB is 1,048,576 bytes.
+Ten files in `web/data/`, 58,014,543 bytes (55.33 MB) in all. 1 MB is 1,048,576 bytes.
 "Features" is what I counted by decoding the file's tiles at the maximum zoom
 or, for the JSON, the rows; the lake row counts are in the checks the script
 prints.
@@ -104,7 +104,7 @@ prints.
 | `aoi_outline` | `lake.aoi_outline` | 1 | 1 | 6–14 | 0.08 MB |
 | `unit_timeline` (JSON) | `lake.unit_timeline` | 5 | 1,960 | none | 0.14 MB |
 | `unit_episodes` (JSON) | `lake.unit_episodes` | 10 | 1,150 | none | 0.23 MB |
-| `storm_summary` (JSON) | `lake.storm_summary` | 4 | 1 | none | 0.0001 MB |
+| `storm_summary` (JSON) | `lake.storm_summary` | 5 | 1 | none | 0.0001 MB |
 
 Notes on the table:
 
@@ -213,9 +213,10 @@ right.
   replaced for another area; the run stops if it names a town outside it.
 - **The figures in the text follow the data** (63%, 82%, 89% and "zero from
   2023 on" in Rhode Island, from `lake.storm_summary`); the last sentence is
-  left out where there is no such year. Two statements are typed and were seen
-  in Rhode Island's records: that claims were paid in those years, and that
-  large figures can be county totals on one village.
+  left out where there is no such year, and says "although claims were paid"
+  only where NFIP claims were paid from that year on. One statement is typed and
+  was seen in Rhode Island's records: that large figures can be county totals on
+  one village.
 - Tested in headless Chrome at 1280×650 and at 390×800; not on a real phone or
   in other browsers.
 

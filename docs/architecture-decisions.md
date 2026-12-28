@@ -90,7 +90,7 @@ State: current (configs 21 to 24, transforms 66 to 70). Reasons as recorded in t
 - Claims → matched by date of loss, 1 day before to 2 days after: a wider window puts far more claims between two episodes. A match does not show cause.
 - Claims with no recorded event → kept as their own town rows and marked, so the timeline does not hide them.
 - Damage → NCEI's estimates are kept in the lake and not shown: mostly missing or zero, all zero from 2023, and some are county totals on one village.
-- Figures in the map's text → the damage-missing share, the year from which damage is all zero and the name-check rates come from transform 70, so they follow the data.
-- Limits → today's forecast zones only; the hand list of place names is Rhode Island's, and two damage statements in the map's text were seen in its records.
+- Figures in the map's text → the damage-missing share, the year from which damage is all zero, whether claims were paid since then, and the name-check rates come from transform 70, so they follow the data.
+- Limits → today's forecast zones only; the hand list of place names is Rhode Island's, and the map's statement about county totals was seen in its records.
 - Where it is written down → [`10_web_map/README.md`](../10_web_map/README.md), "Flood episodes on the timeline".
 

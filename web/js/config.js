@@ -224,8 +224,10 @@ const CONFIG = {
   stormSummary: {
     url: 'data/storm_summary.json',
     // {damage_zero} in the "?" and About: this sentence, or nothing where the
-    // file's damage_zero_from is null
-    zeroFrom: 'Every record from {year} on is zero although claims were paid. ',
+    // file's damage_zero_from is null. {claims} is claimsPaid when the file's
+    // claims_paid_since_zero is true, else nothing
+    zeroFrom: 'Every record from {year} on is zero{claims}. ',
+    claimsPaid: ' although claims were paid',
     loadFailed: 'The Storm Events figures did not load',
   },
 

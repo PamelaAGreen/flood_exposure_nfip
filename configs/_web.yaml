@@ -320,6 +320,7 @@ layers:
     columns:
       - {name: damage_missing_pct, round: 1}
       - damage_zero_from
+      - claims_paid_since_zero
       - {name: name_agree_pct, round: 1}
       - {name: name_near_agree_pct, round: 1}
     output:
