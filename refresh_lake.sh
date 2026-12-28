@@ -14,6 +14,7 @@
 #   scripts/03_build_datalake.sh refresh silver_nws_gauges
 #   scripts/03_build_datalake.sh refresh silver_usgs_peaks
 #   scripts/03_build_datalake.sh refresh silver_usgs_episode_levels
+#   scripts/03_build_datalake.sh refresh silver_noaa_tide_stations
 set -e
 cd "$(dirname "$0")"
 
