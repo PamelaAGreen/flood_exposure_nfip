@@ -33,12 +33,20 @@
 --   claim, and a claim is not matched by place.
 --
 -- TOWN/CITY ROWS: one for each episode with any event placed in the town/city
---   (transform 67). setting, event_types, n_events and the placements describe
---   THE EVENTS PLACED THERE; the dates and year are the whole episode's.
+--   (transform 67), and one for each episode that has matched claims in the
+--   town/city but no event placed there. The dates and year are the whole
+--   episode's.
+--     With events: setting, event_types, n_events and the placements describe
+--       THE EVENTS PLACED THERE.
+--     No event recorded here: setting and event_types are the episode's,
+--       n_events is 0, and the placement of each setting the episode had is
+--       'none'. The claims are real, but no record puts the episode's flooding
+--       in this town/city.
 --   claims and paid are the town's share of the episode's matched claims,
 --   split by lake.tract_unit_weights as in transform 62, so claims can be
---   fractional. A town's claims can match an episode that has no event placed
---   in the town: they have no town row, and are in the 'aoi' row only.
+--   fractional. A matched claim that cannot be placed in any town/city (no
+--   block group, or a tract not in the weights) is in the 'aoi' row only, so
+--   town rows plus those claims add up to the 'aoi' rows.
 --
 -- AOI ROWS: every episode, with all its events and all its matched claims,
 --   those not placed in a town/city included. Its placements are the best of
@@ -50,7 +58,8 @@
 --   event_types       the event types, sorted
 --   inland_placement  how the inland events were placed, the most precise one:
 --                     'points', then 'name', then 'zone' (transform 67); null
---                     when there is no inland event, or none was placed
+--                     when there is no inland event, or none was placed;
+--                     'none' on a town row with no event recorded there
 --   coastal_placement the same for the coastal events ('zone' where coastal
 --                     events are zone-based, as in Rhode Island)
 --   n_events          events
@@ -131,16 +140,41 @@ unit_claims AS (
   FROM matched
   GROUP BY episode_id
 )
+,
+episode_kind AS (   -- what the whole episode was
+  SELECT episode_id, setting, event_types, inland_rank, coastal_rank,
+         (SELECT count(*) FROM ev WHERE ev.episode_id = unit_ep.episode_id AND ev.setting = 'inland') AS inland_events,
+         (SELECT count(*) FROM ev WHERE ev.episode_id = unit_ep.episode_id AND ev.setting = 'coastal') AS coastal_events
+  FROM unit_ep
+  WHERE unit_type = 'aoi'
+),
+no_event AS (   -- claims in a town/city, no event placed there
+  SELECT c.unit_type, c.unit_id, r.unit_name, c.episode_id, k.setting, k.event_types,
+         CASE WHEN k.inland_events > 0 THEN 4 END AS inland_rank,
+         CASE WHEN k.coastal_events > 0 THEN 4 END AS coastal_rank,
+         0 AS n_events
+  FROM unit_claims c
+  JOIN lake.reporting_units r ON r.unit_type = c.unit_type AND r.unit_id = c.unit_id
+  JOIN episode_kind k ON k.episode_id = c.episode_id
+  WHERE c.claims > 0
+    AND NOT EXISTS (SELECT 1 FROM unit_ep e
+                    WHERE e.unit_type = c.unit_type AND e.unit_id = c.unit_id AND e.episode_id = c.episode_id)
+),
+unit_rows AS (
+  SELECT * FROM unit_ep
+  UNION ALL BY NAME
+  SELECT * FROM no_event
+)
 
 SELECT u.unit_type, u.unit_id, u.unit_name, u.episode_id,
        ep.start_date, ep.end_date, year(ep.start_date) AS year,
        u.setting, u.event_types,
-       ['points', 'name', 'zone'][u.inland_rank] AS inland_placement,
-       ['points', 'name', 'zone'][u.coastal_rank] AS coastal_placement,
+       ['points', 'name', 'zone', 'none'][u.inland_rank] AS inland_placement,
+       ['points', 'name', 'zone', 'none'][u.coastal_rank] AS coastal_placement,
        u.n_events,
        coalesce(c.claims, 0) AS claims,
        coalesce(c.paid, 0) AS paid
-FROM unit_ep u
+FROM unit_rows u
 JOIN ep ON ep.episode_id = u.episode_id
 LEFT JOIN unit_claims c
   ON c.unit_type = u.unit_type AND c.unit_id = u.unit_id AND c.episode_id = u.episode_id
