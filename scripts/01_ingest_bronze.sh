@@ -975,6 +975,7 @@ method_for() {
     nfip_policies)         echo "land_openfema_paged|OpenFEMA API, paged by id, counted in yearly pieces, skipped when FEMA's refresh date is unchanged" ;;
     storm_events_details)  echo "land_storm_events|python scripts/storm_events.py, only the years whose NCEI file name changed" ;;
     storm_events_locations) echo "land_storm_events|python scripts/storm_events.py, the points of the events in config 21" ;;
+    nws_forecast_zones)    echo "land_vsizip_where|ogr2ogr /vsizip//vsicurl/, -where" ;;
     *)                    echo "" ;;
   esac
 }

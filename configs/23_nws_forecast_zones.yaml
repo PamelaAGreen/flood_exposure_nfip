@@ -1,0 +1,37 @@
+name: nws_forecast_zones
+description: National Weather Service public forecast zone polygons for the AOI's state, to place zone-based Storm Events in towns/cities.
+
+tool: ogr2ogr
+
+source:
+  url: https://www.weather.gov/source/gis/Shapefiles/WSOM/z_16ap26.zip
+  layer: z_16ap26
+
+filter:
+  bbox: none
+  where: "STATE = '{state_abbr}'"   # {state_abbr} from configs/_aoi.yaml
+
+output:
+  dir: data/bronze
+  file: bronze_nws_forecast_zones.parquet
+  format: geoparquet
+
+crs:
+  storage: EPSG:4326
+  native: EPSG:4269
+
+notes: >
+  Run by hand, not in the nightly (the zones change a few times a year):
+  scripts/01_ingest_bronze.sh nws_forecast_zones
+  Source: https://www.weather.gov/gis/PublicZones. The file name carries the
+  date the zones take effect (z_16ap26 is 16 April 2026). For a newer set,
+  change the name in both url and layer, then rerun, rebuild silver and the
+  lake table, and the transforms that read it.
+  A Storm Events row with CZ_TYPE Z gives the zone number in CZ_FIPS; it is
+  the ZONE field here (3 characters, '001').
+  A zone can be split over several records (in the 2026-04-16 file, 4,157
+  records for 4,080 zones nationally; 8 for 8 in Rhode Island), so group by
+  STATE_ZONE when joining.
+  Zone numbers change over time, and the file holds only today's zones: an
+  old event's zone may be missing or may have covered a different area.
+  Shapefile in NAD83 (EPSG:4269), kept as it arrives.
