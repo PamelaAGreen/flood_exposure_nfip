@@ -54,3 +54,8 @@ notes: >
   Refresh: as config 21, only changed years are downloaded. A year is also
   downloaded again when config 21's events for that year change, so that a
   new event's points are not missed.
+  Silver (2026-12-28): by hand, scripts/02_optimize_silver.sh --force
+  --if-changed storm_events_locations (not in the nightly). Rows without
+  coordinates are left out (they stay in bronze): 2,286 in bronze, 1,452 in
+  silver, for 701 events. Points built in EPSG:4326, columns cast, bbox
+  added, Hilbert sort over the AOI, zstd. All 11 columns kept.

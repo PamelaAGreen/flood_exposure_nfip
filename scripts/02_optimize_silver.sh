@@ -36,6 +36,12 @@
 # group settings. No Hilbert sort, bbox, CRS or windowed query. Steps 5
 # (temp file, row check) and the size check apply as for vector layers.
 #
+# Point tables (no geometry column in bronze, and the config has silver:
+# point_from: "X,Y"): the silver.cast columns are cast, a point geometry in
+# the config's crs.native is built from X and Y, and the layer then goes the
+# vector way (steps 2 to 5). Rows with neither coordinate stay in bronze only
+# and are counted; a row with just one stops the run. No windowed query.
+#
 # bbox rule (same as the skill):
 #   - Transform needed: drop any existing bbox column, rebuild bbox in 4326.
 #   - No transform, one existing bbox column: if no row's bbox falls
@@ -154,6 +160,7 @@ check_and_move() {
   local bronze_rows silver_rows label=bronze_rows
   # after a merge, IN is the merged temp file, so this is not the bronze count
   [[ -z "${MERGE_ON:-}" ]] || label=rows_after_merge
+  [[ -z "${POINT_FROM:-}" ]] || label=rows_with_coordinates
   bronze_rows=$(duckdb -noheader -list -c "SELECT count(*) FROM read_parquet('$IN');")
   silver_rows=$(duckdb -noheader -list -c "SELECT count(*) FROM read_parquet('$TMP_OUT');")
   echo
@@ -194,6 +201,44 @@ cfg_value() {
 # ---- 1. Find the geometry column and any bbox-style columns ----
 GEOM=$(q "SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet('$IN'))
           WHERE column_type LIKE 'GEOMETRY%' LIMIT 1;")
+
+# ---- Point tables: build the geometry from two columns (silver.point_from) ----
+BRONZE_IN="$IN"
+POINT_FROM=""
+if [[ -z "$GEOM" ]]; then
+  for c in configs/[0-9]*.yaml; do
+    if [[ "$(cfg_value "$c" "" name)" == "$LAYER" ]]; then
+      POINT_CFG="$c"; POINT_FROM=$(cfg_value "$c" silver point_from); break
+    fi
+  done
+fi
+if [[ -n "$POINT_FROM" ]]; then
+  [[ "$POINT_FROM" =~ ^[A-Za-z_][A-Za-z0-9_]*,[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "Bad silver.point_from in $POINT_CFG: $POINT_FROM" >&2; exit 1; }
+  X="\"${POINT_FROM%,*}\""; Y="\"${POINT_FROM#*,}\""
+  NATIVE=$(cfg_value "$POINT_CFG" crs native)
+  [[ "$NATIVE" =~ ^EPSG:[0-9]+$ ]] || { echo "$POINT_CFG: crs.native must be EPSG:<code>, got $NATIVE" >&2; exit 1; }
+  HAS_X="coalesce(trim($X::VARCHAR), '') <> ''"
+  HAS_Y="coalesce(trim($Y::VARCHAR), '') <> ''"
+  HALF=$(q "SELECT count(*) FROM read_parquet('$IN') WHERE ($HAS_X) <> ($HAS_Y);")
+  [[ "$HALF" == 0 ]] || { echo "$HALF rows have only one of $POINT_FROM; $OUT was not replaced." >&2; exit 1; }
+  REPLACE_LIST=""
+  CAST=$(cfg_value "$POINT_CFG" silver cast)
+  for pair in ${CAST//,/ }; do
+    [[ "$pair" =~ ^[A-Za-z_][A-Za-z0-9_]*:[A-Z][A-Z0-9_]*$ ]] || { echo "Bad silver.cast entry in $POINT_CFG: $pair" >&2; exit 1; }
+    REPLACE_LIST="${REPLACE_LIST:+$REPLACE_LIST, }CAST(\"${pair%%:*}\" AS ${pair#*:}) AS \"${pair%%:*}\""
+  done
+  duckdb -c "LOAD spatial;
+    COPY (
+      SELECT *${REPLACE_LIST:+ REPLACE ($REPLACE_LIST)},
+             ST_SetCRS(ST_Point(CAST($X AS DOUBLE), CAST($Y AS DOUBLE)), '$NATIVE') AS geometry
+      FROM read_parquet('$IN') WHERE $HAS_X
+    ) TO '$MERGE_TMP' (FORMAT PARQUET, COMPRESSION $COMPRESSION);"
+  ALL_ROWS=$(q "SELECT count(*) FROM read_parquet('$IN');")
+  POINT_ROWS=$(q "SELECT count(*) FROM read_parquet('$MERGE_TMP');")
+  echo "Points from $POINT_FROM: bronze_rows=$ALL_ROWS  with_coordinates=$POINT_ROWS  without (bronze only)=$((ALL_ROWS - POINT_ROWS))"
+  IN="$MERGE_TMP"
+  GEOM="geometry"
+fi
 
 # ---- Tables: no geometry, so cast and sort from the config's silver: ----
 if [[ -z "$GEOM" ]]; then
@@ -437,7 +482,10 @@ IN="$ORIG_IN"   # sizes and the windowed query compare against real bronze
 # ---- 6. Checks ----
 echo
 echo "== File sizes =="
+[[ -z "$POINT_FROM" ]] || IN="$BRONZE_IN"
 ls -lh "$IN" "$OUT"
+# a point table's bronze has no geometry to query
+[[ -z "$POINT_FROM" ]] || exit 0
 
 echo
 echo "== Windowed query: $WIN_W, $WIN_S to $WIN_E, $WIN_N (bronze first, then silver) =="
