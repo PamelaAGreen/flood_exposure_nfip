@@ -1,0 +1,32 @@
+# Contract for one table. Every line here is a promise the gate tests
+# nightly. If a promise stops being true on purpose, change it HERE.
+
+table: silver_noaa_tide_stations
+description: NOAA CO-OPS water level stations in the AOI box, active and removed, one row per station, as points in EPSG:4326; flood thresholds and datums are JSON text, on station datum in feet.
+
+schema:                 # from DESCRIBE; only what downstream depends on
+  required_columns:
+    - {name: id, type: VARCHAR}           # station id, one row each (the ingest script fails on a repeat)
+    - {name: name, type: VARCHAR}
+    - {name: floodlevels, type: VARCHAR}  # JSON: nws_*/nos_* minor, moderate, major; null where the station has none
+    - {name: datums, type: VARCHAR}       # JSON: units and a list of named values, including MLLW
+    - {name: details, type: VARCHAR}      # JSON: established, removed
+    - {name: geometry, type: GEOMETRY}
+
+geometry:
+  crs: EPSG:4326        # the silver standard from week 2
+  validity: required    # invalid points give wrong answers, not errors
+  nulls: reject         # or: quarantine
+
+extent:
+  bbox: aoi             # from configs/_aoi.yaml — never typed coordinates
+  tolerance_deg: 0.05   # a little slack for points near the edge
+
+freshness:
+  max_age_hours: 17520  # 730 days; not in the nightly run, so the file changes only when landed by hand (scripts/01_ingest_bronze.sh noaa_tide_stations, then scripts/02_optimize_silver.sh --force noaa_tide_stations)
+
+volume:
+  min_rows: 36          # today's count; stations are not expected to leave the historic list
+
+on_violation: quarantine   # quarantine | halt — both stop the run;
+                           # quarantine also saves offending rows to data/quarantine/
