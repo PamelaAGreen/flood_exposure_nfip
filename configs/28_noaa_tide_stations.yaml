@@ -1,0 +1,58 @@
+name: noaa_tide_stations
+description: NOAA CO-OPS water level stations in the AOI box, active and removed (one row per station), with their NWS and NOS flood thresholds and their datums, from the CO-OPS Metadata API.
+
+tool: python
+
+source:
+  url: https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations   # list: .json?type= ; one station: /<id>.json?expand=&units=
+  script: scripts/flood_gauges.py
+  kind: noaa_tide_stations
+  list_types: [waterlevels, historicwl]   # active stations; all that ever reported, with removed ones
+  expand: "details,floodlevels,datums"
+  units: english                          # feet
+
+filter:
+  bbox: aoi                    # reads configs/_aoi.yaml; applied to each list entry's lat/lng
+
+check:
+  unique_key: [id]
+
+output:
+  dir: data/bronze
+  file: bronze_noaa_tide_stations.parquet
+  format: parquet              # a table, no geometry until silver
+
+crs:
+  storage: none
+  native: EPSG:4326            # lat/lng; the API does not name a datum
+
+silver:
+  cast: "lat:DOUBLE,lng:DOUBLE"
+  point_from: "lng,lat"
+
+notes: >
+  Run by hand:
+  scripts/01_ingest_bronze.sh noaa_tide_stations
+  Every station in the box is landed, inside or just outside the AOI, active
+  or removed; transform 71 keeps those inside the AOI with an NWS minor
+  threshold. Every field of the station record is kept; nested values
+  (floodlevels, datums, details and the link objects) are JSON text with
+  sorted keys.
+  Flood thresholds: the NWS ones (nws_minor, nws_moderate, nws_major) are used
+  for the map; the NOS ones are kept for the About comparison.
+  Datums: the thresholds are served on station datum (STND), in feet, and the
+  datum values are too. Water levels are asked for on MLLW, so a threshold
+  must have the station's MLLW value subtracted before the two are compared.
+  Nothing is converted here.
+  No thresholds (2026-12-28, 36 stations in the box): only Fall River
+  8447386, Newport 8452660, Conimicut Light 8452944, Providence 8454000 and
+  Quonset Point 8454049 have any. The other 31, short deployments and removed
+  stations, have none (floodlevels is empty). Conimicut Light and Quonset
+  Point have NWS thresholds but no NOS ones.
+  Quonset Point was removed on 2025-10-21 (details.removed), so it is not in
+  the active list and has no water levels after that date.
+  The Derived Product API (dpapi) serves no thresholds or datums, so it is not
+  used here.
+  The API gives no version date, so every run downloads the two lists and each
+  station (about 38 requests) and keeps the old file when the new one is
+  byte-identical.

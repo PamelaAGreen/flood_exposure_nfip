@@ -6,6 +6,9 @@ source.kind in the config picks what is landed:
   usgs_peaks   config 26: USGS annual peaks for the sites of those gauges
   usgs_episode_levels
                config 27: USGS 15-minute gage height around each flood episode
+  noaa_tide_stations
+               config 28: NOAA water level stations in the AOI box, with flood
+               thresholds and datums
 
 Everything comes from the config and configs/_aoi.yaml.
 
@@ -13,6 +16,7 @@ Usage (run from the repo root):
     scripts/01_ingest_bronze.sh nws_gauges
     scripts/01_ingest_bronze.sh usgs_peaks
     scripts/01_ingest_bronze.sh usgs_episode_levels
+    scripts/01_ingest_bronze.sh noaa_tide_stations
 """
 import argparse
 import datetime
@@ -251,8 +255,35 @@ def land_usgs_episode_levels(cfg, aoi):
                    "content": {"sites": sites, "windows": record}}
 
 
+def land_noaa_tide_stations(cfg, aoi):
+    source = cfg["source"]
+    ids = set()
+    for kind in source["list_types"]:
+        ids |= {s["id"] for s in fetch_json(f"{source['url']}.json?type={kind}")["stations"]
+                if aoi["west"] <= s["lng"] <= aoi["east"] and aoi["south"] <= s["lat"] <= aoi["north"]}
+    if not ids:
+        raise SystemExit("No NOAA stations in the AOI box; bronze file left untouched")
+
+    rows = []
+    for number in sorted(ids):
+        found = fetch_json(f"{source['url']}/{number}.json?expand={source['expand']}&units={source['units']}")
+        station = found["stations"][0]
+        if station["id"] != number or any(k not in station for k in source["expand"].split(",")):
+            raise SystemExit(f"{number}: unexpected response; bronze file left untouched")
+        rows.append(station)
+
+    columns = sorted({k for r in rows for k in r})
+    table = pa.table({k: pa.array([as_text(r.get(k)) for r in rows]) for k in columns})
+
+    levels = [r["floodlevels"] or {} for r in rows]
+    nws, nos = (sum(f.get(f"{who}_minor") is not None for f in levels) for who in ("nws", "nos"))
+    print(f"Stations: {len(rows)}; removed: {sum(bool(r['details']['removed']) for r in rows)}; "
+          f"with an NWS minor threshold: {nws}; with a NOS one: {nos}.")
+    return table
+
+
 KINDS = {"nws_gauges": land_nws_gauges, "usgs_peaks": land_usgs_peaks,
-         "usgs_episode_levels": land_usgs_episode_levels}
+         "usgs_episode_levels": land_usgs_episode_levels, "noaa_tide_stations": land_noaa_tide_stations}
 
 
 def main():
