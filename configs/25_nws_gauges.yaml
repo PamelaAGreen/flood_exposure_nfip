@@ -1,0 +1,50 @@
+name: nws_gauges
+description: NWS river and tide gauges in the AOI box (one row per gauge), with their flood stages and historic crests, from the National Water Prediction Service API.
+
+tool: python
+
+source:
+  url: https://api.water.noaa.gov/nwps/v1/gauges   # list: ?bbox.xmin=&bbox.ymin=&bbox.xmax=&bbox.ymax=&srid=EPSG_4326 ; one gauge: /<lid>
+  script: scripts/flood_gauges.py
+  kind: nws_gauges
+
+filter:
+  bbox: aoi                    # reads configs/_aoi.yaml; the list request takes the box
+
+# The fields of a gauge's response that are landed, under their own names. The
+# rest (current readings, forecasts, images) change by the minute and would
+# make every landing look new.
+keep: [lid, usgsId, reachId, name, description, state, county, latitude, longitude, pedts, datums, flood, inService]
+drop_inside:
+  flood: [lro]                 # long-range outlook, reissued monthly
+
+check:
+  unique_key: [lid]
+
+output:
+  dir: data/bronze
+  file: bronze_nws_gauges.parquet
+  format: parquet              # a table, no geometry until silver
+
+crs:
+  storage: none
+  native: EPSG:4326            # latitude/longitude; the list request asks for EPSG_4326
+
+silver:
+  cast: "latitude:DOUBLE,longitude:DOUBLE"
+  point_from: "longitude,latitude"
+
+notes: >
+  Not in the nightly yet. Run by hand:
+  scripts/01_ingest_bronze.sh nws_gauges
+  Every gauge in the box is landed, with or without flood stages or a USGS
+  site, inside or just outside the AOI; which ones count is decided in
+  transform/. Nested values (state, pedts, datums, flood, inService) are
+  landed as JSON text with sorted keys. A missing flood stage or flow is
+  -9999, as delivered. Tide gauge stages are in feet above MLLW.
+  The API gives no version date, so every run downloads the list and each
+  gauge (about 32 requests) and keeps the old file when the new one is
+  byte-identical.
+  Stages are today's: NWS changes them now and then. The elevations under
+  datums differ from the USGS gauge altitude at several sites (checked
+  2026-12-28), so do not use them to convert stages.

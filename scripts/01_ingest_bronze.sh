@@ -64,7 +64,7 @@
 # Values come from the configs and configs/_aoi.yaml; nothing about a
 # source is typed here. Configs 07 and 08 (tool: python) are not run by
 # this script; they wait for week 9. A python config runs here only if it
-# has a line in method_for (21, 22).
+# has a line in method_for (21, 22, 25).
 
 set -euo pipefail
 
@@ -941,9 +941,9 @@ land_mrlc() {
   replace_and_log "$layer" "$cfg" "$tmp" "$out" "pixels=${size}" "$zip"
 }
 
-# 21, 22: a Python script that reads the config itself, writes the bronze file
+# 21, 22, 25: a Python script that reads the config itself, writes the bronze file
 # through the same temp path and logs in the same format
-land_storm_events() {
+land_python_script() {
   local layer="$1" cfg="$2" script out
   script=$(cfg_require "$cfg" source script)
   out=$(bronze_path "$cfg")
@@ -987,10 +987,11 @@ method_for() {
     census_cb_cousub)      echo "land_vsizip_where|ogr2ogr /vsizip//vsicurl/, -where" ;;
     nfip_claims)           echo "land_openfema_paged|OpenFEMA API, paged by id, skipped when FEMA's refresh date is unchanged" ;;
     nfip_policies)         echo "land_openfema_paged|OpenFEMA API, paged by id, counted in yearly pieces, skipped when FEMA's refresh date is unchanged" ;;
-    storm_events_details)  echo "land_storm_events|python scripts/storm_events.py, only the years whose NCEI file name changed" ;;
-    storm_events_locations) echo "land_storm_events|python scripts/storm_events.py, the points of the events in config 21" ;;
+    storm_events_details)  echo "land_python_script|python scripts/storm_events.py, only the years whose NCEI file name changed" ;;
+    storm_events_locations) echo "land_python_script|python scripts/storm_events.py, the points of the events in config 21" ;;
     nws_forecast_zones)    echo "land_vsizip_where|ogr2ogr /vsizip//vsicurl/, -where" ;;
     gnis_places)           echo "land_vsizip_delimited|ogr2ogr CSV /vsizip//vsicurl/, -where" ;;
+    nws_gauges)            echo "land_python_script|python scripts/flood_gauges.py, NWS gauges with stages and crests" ;;
     *)                    echo "" ;;
   esac
 }
