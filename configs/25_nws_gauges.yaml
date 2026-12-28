@@ -35,7 +35,7 @@ silver:
   point_from: "longitude,latitude"
 
 notes: >
-  Not in the nightly yet. Run by hand:
+  In the nightly run (ingest.sh). By hand:
   scripts/01_ingest_bronze.sh nws_gauges
   Every gauge in the box is landed, with or without flood stages or a USGS
   site, inside or just outside the AOI; which ones count is decided in

@@ -40,7 +40,7 @@ silver:
   sort: "station_id,t,product"
 
 notes: >
-  Not in the nightly yet. Run by hand:
+  In the nightly run (ingest.sh). By hand, after config 28 and transform 66:
   scripts/01_ingest_bronze.sh noaa_episode_levels
   Window rule, as in config 27: from 1 day before a flood episode starts to 3
   days after it ends, windows that overlap or touch merged, none before

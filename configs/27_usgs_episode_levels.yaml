@@ -41,7 +41,7 @@ silver:
   sort: "monitoring_location_id,time_series_id,time"
 
 notes: >
-  Not in the nightly yet. Run by hand, after config 25 and transform 66:
+  In the nightly run (ingest.sh). By hand, after config 25 and transform 66:
   scripts/01_ingest_bronze.sh usgs_episode_levels
   Window rule: each flood episode (the events of one episode_id) runs from 1
   day before its first begin date to 3 days after its last end date, because

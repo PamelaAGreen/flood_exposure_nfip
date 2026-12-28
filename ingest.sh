@@ -17,6 +17,12 @@
 # data/bronze/ingest_bronze.log. Age is the folder's modification time (when
 # a file last moved into it), not the date in its name, which can be older.
 #
+# nws_gauges and the two episode_levels layers come last. The episode layers read
+# lake tables (the flood episodes of transform 66, silver_nws_gauges,
+# silver_noaa_tide_stations) as the previous run left them, so a new episode gets
+# its readings the following night. On a new setup those tables must exist first:
+# land them by hand, or the episode layers fail and the night ends DEGRADED.
+#
 # Run by hand, not nightly (large downloads that change yearly, or sources
 # that no longer change; the WBD service often returns 504s):
 #   scripts/01_ingest_bronze.sh usace_nsi_structures
@@ -26,7 +32,7 @@
 set -e
 cd "$(dirname "$0")"
 
-LAYERS="overture_buildings fema_nfhl census_tracts usfs_wildfire tiger_counties usgs_gauge_locations usgs_gauge_series_catalog usgs_gauge_daily nfip_claims nfip_policies storm_events_details storm_events_locations"
+LAYERS="overture_buildings fema_nfhl census_tracts usfs_wildfire tiger_counties usgs_gauge_locations usgs_gauge_series_catalog usgs_gauge_daily nfip_claims nfip_policies storm_events_details storm_events_locations nws_gauges usgs_episode_levels noaa_episode_levels"
 RETRIES=2
 RETRY_WAIT="${INGEST_RETRY_WAIT:-1500}"   # seconds; 1500 = 25 minutes (override only to test)
 

@@ -10,11 +10,8 @@
 #   scripts/02_optimize_silver.sh --force --if-changed census_cb_cousub
 #   scripts/02_optimize_silver.sh --force --if-changed nws_forecast_zones
 #   scripts/02_optimize_silver.sh --force --if-changed gnis_places
-#   scripts/02_optimize_silver.sh --force --if-changed nws_gauges
 #   scripts/02_optimize_silver.sh --force --if-changed usgs_peaks
-#   scripts/02_optimize_silver.sh --force --if-changed usgs_episode_levels
 #   scripts/02_optimize_silver.sh --force --if-changed noaa_tide_stations
-#   scripts/02_optimize_silver.sh --force --if-changed noaa_episode_levels
 # usfs_wildfire and usgs_gauge_series_catalog are tables with no silver layer.
 set -e
 cd "$(dirname "$0")"
@@ -30,3 +27,6 @@ scripts/02_optimize_silver.sh --force --if-changed nfip_claims
 scripts/02_optimize_silver.sh --force --if-changed nfip_policies
 scripts/02_optimize_silver.sh --force --if-changed storm_events_details
 scripts/02_optimize_silver.sh --force --if-changed storm_events_locations
+scripts/02_optimize_silver.sh --force --if-changed nws_gauges
+scripts/02_optimize_silver.sh --force --if-changed usgs_episode_levels
+scripts/02_optimize_silver.sh --force --if-changed noaa_episode_levels

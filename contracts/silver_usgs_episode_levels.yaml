@@ -18,7 +18,7 @@ schema:                 # from DESCRIBE; only what downstream depends on
 # no geometry: section, the site point is JSON text in the geometry column
 
 freshness:
-  max_age_hours: 17520  # 730 days; not in the nightly run, so the file changes only when landed by hand (scripts/01_ingest_bronze.sh usgs_episode_levels, then scripts/02_optimize_silver.sh --force usgs_episode_levels)
+  max_age_hours: 17520  # 730 days; in the nightly run, but the file is rewritten only when there is a new episode or a recent window changes, so its age says little; a failed download shows as DEGRADED
 
 volume:
   min_rows: 468000      # about 90% of today's 520,548 rows, the "something upstream broke" floor

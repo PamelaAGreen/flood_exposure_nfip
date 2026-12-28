@@ -11,11 +11,8 @@
 #   scripts/03_build_datalake.sh refresh silver_census_cb_cousub
 #   scripts/03_build_datalake.sh refresh silver_nws_forecast_zones
 #   scripts/03_build_datalake.sh refresh silver_gnis_places
-#   scripts/03_build_datalake.sh refresh silver_nws_gauges
 #   scripts/03_build_datalake.sh refresh silver_usgs_peaks
-#   scripts/03_build_datalake.sh refresh silver_usgs_episode_levels
 #   scripts/03_build_datalake.sh refresh silver_noaa_tide_stations
-#   scripts/03_build_datalake.sh refresh silver_noaa_episode_levels
 set -e
 cd "$(dirname "$0")"
 
@@ -30,6 +27,9 @@ scripts/03_build_datalake.sh refresh silver_nfip_claims
 scripts/03_build_datalake.sh refresh silver_nfip_policies
 scripts/03_build_datalake.sh refresh silver_storm_events_details
 scripts/03_build_datalake.sh refresh silver_storm_events_locations
+scripts/03_build_datalake.sh refresh silver_nws_gauges
+scripts/03_build_datalake.sh refresh silver_usgs_episode_levels
+scripts/03_build_datalake.sh refresh silver_noaa_episode_levels
 
 # Expire snapshots past configs/_lake.yaml's retention and delete their files
 scripts/03_build_datalake.sh expire

@@ -23,7 +23,7 @@ extent:
   tolerance_deg: 0.05   # a little slack for points near the edge
 
 freshness:
-  max_age_hours: 17520  # 730 days; not in the nightly run yet, so the file changes only when landed by hand (scripts/01_ingest_bronze.sh nws_gauges, then scripts/02_optimize_silver.sh --force nws_gauges). Tighten when config 25 joins the nightly
+  max_age_hours: 17520  # 730 days; in the nightly run, but the file is rewritten only when NWS changes a stage or adds a crest, so its age says little; a failed download shows as DEGRADED
 
 volume:
   min_rows: 28          # about 90% of today's 31 gauges, the "something upstream broke" floor
