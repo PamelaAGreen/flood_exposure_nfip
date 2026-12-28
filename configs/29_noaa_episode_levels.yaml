@@ -1,0 +1,66 @@
+name: noaa_episode_levels
+description: NOAA CO-OPS water levels (6-minute, hourly where there is none) on MLLW at the tide stations with NWS flood thresholds, only for flood episode windows, from the CO-OPS Data API.
+
+tool: python
+
+source:
+  url: https://api.tidesandcurrents.noaa.gov/api/prod/datagetter
+  script: scripts/flood_gauges.py
+  kind: noaa_episode_levels
+  products: [water_level, hourly_height]   # 6-minute first; the second fills hours without it
+  datum: MLLW
+  units: english                           # feet
+  time_zone: gmt
+  max_days: 30                             # days per request (the API refuses more than 31 of 6-minute data)
+
+filter:
+  bbox: none                   # the stations are already those in the AOI box
+  stations_from: silver_noaa_tide_stations   # lake table, config 28
+  threshold: nws_minor                       # stations where floodlevels has one
+  episodes_from: storm_flood_events          # lake table, read-only
+  days_before: 1
+  days_after: 3
+  first_date: 1996-01-01
+  refetch_days: 90                           # windows ending this recently are downloaded again
+
+check:
+  unique_key: [station_id, product, t]
+
+output:
+  dir: data/bronze
+  file: bronze_noaa_episode_levels.parquet
+  format: parquet              # a table, no geometry
+
+crs:
+  storage: none
+  native: EPSG:4326            # lat/lon, the station's; the API does not name a datum
+
+silver:
+  cast: "lat:DOUBLE,lon:DOUBLE,v:DOUBLE,s:DOUBLE,t:TIMESTAMP"
+  sort: "station_id,t,product"
+
+notes: >
+  Not in the nightly yet. Run by hand:
+  scripts/01_ingest_bronze.sh noaa_episode_levels
+  Window rule, as in config 27: from 1 day before a flood episode starts to 3
+  days after it ends, windows that overlap or touch merged, none before
+  first_date. A window is asked from 00:00 GMT on its first day to 12:00 GMT
+  on the day after its last, which covers the local days.
+  Datum: every value is feet above MLLW, the station's own. The thresholds in
+  config 28 are on station datum, so subtract the station's MLLW value from a
+  threshold before comparing. t is GMT.
+  Products: 6-minute water_level first. Where a window has an hour with no
+  6-minute value, hourly_height is asked too and kept for those hours only.
+  product says which one a row came from; verification is verified or
+  preliminary (from q for 6-minute data; hourly heights are verified). q is
+  null on hourly rows. A 6-minute row with an empty v is kept as served, so
+  an hour can have both it and an hourly row. NOAA can leave old readings preliminary.
+  Each station's record has a start, and Quonset Point 8454049 an end
+  (2025-10-21): windows outside details.established - details.removed are not
+  asked. A window inside them can still have no data.
+  Refresh: bronze_noaa_episode_levels.windows records what is landed. A run
+  downloads windows not in it, and windows ending in the last refetch_days.
+  A change in the list of stations downloads every window. Delete the
+  .windows file to download everything again.
+  Keep every field: t, v, s, f, q and the response's station id, name, lat
+  and lon. Values are text, as served.

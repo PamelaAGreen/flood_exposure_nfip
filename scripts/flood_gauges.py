@@ -9,6 +9,9 @@ source.kind in the config picks what is landed:
   noaa_tide_stations
                config 28: NOAA water level stations in the AOI box, with flood
                thresholds and datums
+  noaa_episode_levels
+               config 29: NOAA 6-minute water levels around each flood episode,
+               hourly heights where there are none
 
 Everything comes from the config and configs/_aoi.yaml.
 
@@ -17,6 +20,7 @@ Usage (run from the repo root):
     scripts/01_ingest_bronze.sh usgs_peaks
     scripts/01_ingest_bronze.sh usgs_episode_levels
     scripts/01_ingest_bronze.sh noaa_tide_stations
+    scripts/01_ingest_bronze.sh noaa_episode_levels
 """
 import argparse
 import datetime
@@ -24,6 +28,7 @@ import filecmp
 import json
 import os
 import time
+import urllib.parse
 import urllib.request
 
 import duckdb
@@ -187,9 +192,9 @@ def span(window):
     return (f"{start}T00:00:00+00:00", f"{end + datetime.timedelta(days=1)}T12:00:00+00:00")
 
 
-def rows_table(rows):
-    """Rows as a table of text columns, in a fixed order."""
-    rows.sort(key=lambda r: (r["monitoring_location_id"], r["time_series_id"], r["time"]))
+def rows_table(rows, order):
+    """Rows as a table of text columns, sorted by the order columns."""
+    rows.sort(key=lambda r: tuple(r[c] for c in order))
     columns = sorted({k for r in rows for k in r})
     return pa.table({k: pa.array([as_text(r.get(k)) for r in rows], pa.string()) for k in columns})
 
@@ -204,6 +209,30 @@ def land_usgs_episode_levels(cfg, aoi):
     if not sites or not windows:
         raise SystemExit(f"{len(sites)} sites and {len(windows)} windows; bronze file left untouched")
 
+    headers = {}
+
+    def fetch(window):
+        if not headers:
+            headers.update(usgs_headers())
+        lo, hi = span(window)
+        url = (f"{source['url']}?f=json&monitoring_location_id={','.join(sites)}"
+               f"&parameter_code={source['parameter_code']}&datetime={lo}/{hi}".replace("+00:00", "Z")
+               + f"&limit={source['limit']}")
+        rows = []
+        while url:
+            page = fetch_json(url, headers)
+            rows += [{"id": f["id"], **f["properties"], "geometry": f["geometry"]} for f in page["features"]]
+            url = next((link["href"] for link in page.get("links", []) if link.get("rel") == "next"), None)
+        return rows
+
+    return land_windows(cfg, sites, windows, fetch, span, site_column="monitoring_location_id",
+                        time_column="time", order=("monitoring_location_id", "time_series_id", "time"))
+
+
+def land_windows(cfg, sites, windows, fetch, bounds, site_column, time_column, order):
+    """(table, record): fetch(window) for the windows not landed yet or recent,
+    the other windows' rows taken from the current bronze file, between the
+    bounds(window) strings. table is None when nothing changed."""
     out = os.path.join(cfg["output"]["dir"], cfg["output"]["file"])
     record_path = os.path.splitext(out)[0] + ".windows"
     landed = {}
@@ -221,23 +250,15 @@ def land_usgs_episode_levels(cfg, aoi):
     if not wanted and not dropped:
         return None, {"path": record_path, "rows": sum(landed.values()), "windows": len(windows)}
 
-    headers = usgs_headers() if wanted else {}
     old = pq.read_table(out) if landed else None
     parts, record = [], {}
     for window in windows:
-        lo, hi = span(window)
         if window in wanted:
-            url = (f"{source['url']}?f=json&monitoring_location_id={','.join(sites)}"
-                   f"&parameter_code={source['parameter_code']}&datetime={lo}/{hi}".replace("+00:00", "Z")
-                   + f"&limit={source['limit']}")
-            rows = []
-            while url:
-                page = fetch_json(url, headers)
-                rows += [{"id": f["id"], **f["properties"], "geometry": f["geometry"]} for f in page["features"]]
-                url = next((link["href"] for link in page.get("links", []) if link.get("rel") == "next"), None)
-            part = rows_table(rows) if rows else None
+            rows = fetch(window)
+            part = rows_table(rows, order) if rows else None
         else:
-            times = old["time"]
+            lo, hi = bounds(window)
+            times = old[time_column]
             part = old.filter(pc.and_(pc.greater_equal(times, lo), pc.less_equal(times, hi)))
             if part.num_rows != landed[key(window)]:
                 raise SystemExit(f"{out} has {part.num_rows} rows for {key(window)}, the record says "
@@ -247,12 +268,79 @@ def land_usgs_episode_levels(cfg, aoi):
             parts.append(part)
     if not parts:
         raise SystemExit("No readings in any window; bronze file left untouched")
-    table = pa.concat_tables(parts, promote_options="default")
+    table = pa.concat_tables(parts, promote_options="permissive")
 
-    print(f"Sites with readings: {len(set(table['monitoring_location_id'].to_pylist()))} of {len(sites)}; "
+    print(f"Sites with readings: {len(set(table[site_column].to_pylist()))} of {len(sites)}; "
           f"windows with readings: {sum(n > 0 for n in record.values())} of {len(windows)}.")
     return table, {"path": record_path, "windows": len(windows), "downloaded": len(wanted),
                    "content": {"sites": sites, "windows": record}}
+
+
+def noaa_span(window):
+    """The first and last minute asked for a window, as the NOAA API writes times."""
+    start, end = window
+    return (f"{start} 00:00", f"{end + datetime.timedelta(days=1)} 12:00")
+
+
+def noaa_readings(source, station, product, window):
+    """One station's readings of one product in a window; [] where there are none."""
+    stamp = "%Y-%m-%d %H:%M"
+    lo, hi = (datetime.datetime.strptime(t, stamp) for t in noaa_span(window))
+    rows = []
+    while lo <= hi:          # 6-minute data is served at most 31 days at a time
+        stop = min(hi, lo + datetime.timedelta(days=source["max_days"]))
+        query = urllib.parse.urlencode({
+            "station": station, "product": product, "datum": source["datum"], "units": source["units"],
+            "time_zone": source["time_zone"], "format": "json",
+            "begin_date": f"{lo:%Y%m%d %H:%M}", "end_date": f"{stop:%Y%m%d %H:%M}"})
+        found = fetch_json(f"{source['url']}?{query}")
+        if "error" in found:
+            if not found["error"]["message"].startswith("No data was found"):
+                raise SystemExit(f"{station} {product} {lo:%Y-%m-%d}: {found['error']['message']}")
+        else:
+            about = found["metadata"]
+            for reading in found["data"]:
+                status = "verified" if product == "hourly_height" else {"v": "verified", "p": "preliminary"}[reading["q"]]
+                rows.append({"station_id": about["id"], "name": about["name"], "lat": about["lat"],
+                             "lon": about["lon"], "product": product, "verification": status, "q": None, **reading})
+        lo = stop + datetime.timedelta(minutes=6)
+    return rows
+
+
+def land_noaa_episode_levels(cfg, aoi):
+    source, keep = cfg["source"], cfg["filter"]
+    stations = lake_rows(f"SELECT id, floodlevels, details FROM lake.{keep['stations_from']} ORDER BY id")
+    records = {}
+    for number, levels, details in stations:
+        if levels and json.loads(levels)[keep["threshold"]] is not None:
+            about = json.loads(details)
+            records[number] = tuple(datetime.date.fromisoformat(about[k][:10]) if about[k] else None
+                                    for k in ("established", "removed"))
+    windows = episode_windows(keep)
+    if not records or not windows:
+        raise SystemExit(f"{len(records)} stations and {len(windows)} windows; bronze file left untouched")
+    main_product, fallback = source["products"]
+
+    def fetch(window):
+        rows = []
+        for station, (established, removed) in records.items():
+            if (established and window[1] < established) or (removed and window[0] > removed):
+                continue
+            fine = noaa_readings(source, station, main_product, window)
+            covered = {r["t"][:13] for r in fine if r["v"]}   # hours with a 6-minute value
+            first, last = (datetime.datetime.strptime(t, "%Y-%m-%d %H:%M") for t in noaa_span(window))
+            if len(covered) < int((last - first).total_seconds() // 3600) + 1:
+                fine += [r for r in noaa_readings(source, station, fallback, window) if r["t"][:13] not in covered]
+            rows += fine
+        return rows
+
+    table, record = land_windows(cfg, list(records), windows, fetch, noaa_span, site_column="station_id",
+                                 time_column="t", order=("station_id", "t", "product"))
+    if table is not None:
+        for column in ("product", "verification"):
+            values = table[column].to_pylist()
+            print(f"Rows by {column}: { {v: values.count(v) for v in sorted(set(values))} }")
+    return table, record
 
 
 def land_noaa_tide_stations(cfg, aoi):
@@ -283,7 +371,8 @@ def land_noaa_tide_stations(cfg, aoi):
 
 
 KINDS = {"nws_gauges": land_nws_gauges, "usgs_peaks": land_usgs_peaks,
-         "usgs_episode_levels": land_usgs_episode_levels, "noaa_tide_stations": land_noaa_tide_stations}
+         "usgs_episode_levels": land_usgs_episode_levels, "noaa_tide_stations": land_noaa_tide_stations,
+         "noaa_episode_levels": land_noaa_episode_levels}
 
 
 def main():
