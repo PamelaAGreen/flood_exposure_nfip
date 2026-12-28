@@ -79,9 +79,10 @@
         }
       }
     };
-    const setGauges = (list, levels, summary) => {
+    const setGauges = (list, levels, summary, areaName) => {
       gauges = {
         list,
+        areaName,   // the name the chart title gives the whole area
         level: new Map(levels.map((l) => [l.gauge_id + '|' + l.episode_id, l])),
         area: new Map(summary.map((s) => [s.episode_id, s])),
       };
@@ -140,7 +141,7 @@
         const own = gauges.list.filter((x) => x.unit_id === shown.id);
         const area = own.length ? '' : areaLine(e);
         if (area) {
-          const line = fillIn(G.inArea, { line: area });
+          const line = fillIn(G.inArea, { name: gauges.areaName, line: area });
           item.appendChild(html('p', 'tl-gauges tl-gauges-area', line));
           text.push(line);
         }
@@ -520,7 +521,7 @@
     return {
       setRows(data) { setRows(data); render(); },
       setEpisodes(data) { setEpisodes(data); render(); },
-      setGauges(list, levels, summary) { setGauges(list, levels, summary); render(); },
+      setGauges(...args) { setGauges(...args); render(); },
       show(id, name) {
         if (!shown || shown.id !== id) unpoint();
         shown = { id, name };

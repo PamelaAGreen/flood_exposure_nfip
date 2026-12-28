@@ -1422,7 +1422,7 @@
     });
     const G = C.timeline.gauges;
     Promise.all([G.listUrl, G.levelsUrl, G.summaryUrl].map((url) => fetchJson(url)))
-      .then(([list, levels, summary]) => timeline.setGauges(list, levels, summary))
+      .then(([list, levels, summary]) => timeline.setGauges(list, levels, summary, aoiName))
       .catch((err) => showError(G.failed + ': ' + err.message, err));
 
     // Handles for testing

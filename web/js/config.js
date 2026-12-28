@@ -225,7 +225,7 @@ const CONFIG = {
       topMinor: 'top stage: minor',
       atGauge: 'At this gauge ({name}): {result}',
       noGauge: 'No river or tide gauge in {name}',
-      inArea: 'In the AOI: {line}',
+      inArea: 'Across {name}: {line}',
       pinHint: 'Click the year, or press Enter, to list the gauges',
       close: 'Close',
       failed: 'The gauge categories did not load',

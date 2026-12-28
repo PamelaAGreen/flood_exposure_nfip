@@ -235,8 +235,8 @@ gauges, for example "River gauges: major at 6 of 9 (2 stop at minor) · Tide:
 minor". Click a year, or press Enter on the chart, to keep the list open; the
 gauge line then lists each gauge with its category and highest level. With a
 town or city selected, the line is "At this gauge (name): category, level". A
-town or city without a gauge shows the whole area's line in grey, labelled "In
-the AOI:", with a note that it has no gauge.
+town or city without a gauge shows the whole area's line in grey, labelled
+"Across Rhode Island:" (the area's name), with a note that it has no gauge.
 
 ### Sources
 
