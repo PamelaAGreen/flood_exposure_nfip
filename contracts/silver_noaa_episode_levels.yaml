@@ -1,0 +1,26 @@
+# Contract for one table. Every line here is a promise the gate tests
+# nightly. If a promise stops being true on purpose, change it HERE.
+
+table: silver_noaa_episode_levels
+description: NOAA CO-OPS water levels on MLLW, in feet, at the tide stations with NWS flood thresholds, only around flood episodes, one row per reading (6-minute, or hourly where there is no 6-minute value); t is GMT, no geometry column.
+
+schema:                 # from DESCRIBE; only what downstream depends on
+  required_columns:
+    - {name: station_id, type: VARCHAR}    # with product and t, one per reading (the ingest script fails on a repeat)
+    - {name: t, type: TIMESTAMP}           # GMT
+    - {name: v, type: DOUBLE}              # null where NOAA gives no value
+    - {name: s, type: DOUBLE}
+    - {name: product, type: VARCHAR}       # water_level or hourly_height
+    - {name: verification, type: VARCHAR}  # verified or preliminary
+    - {name: f, type: VARCHAR}             # NOAA's data flags
+    - {name: q, type: VARCHAR}             # v or p; null on hourly rows
+
+# no geometry: section, lat and lon are the station's
+
+freshness:
+  max_age_hours: 17520  # 730 days; not in the nightly run, so the file changes only when landed by hand (scripts/01_ingest_bronze.sh noaa_episode_levels, then scripts/02_optimize_silver.sh --force noaa_episode_levels)
+
+volume:
+  min_rows: 690000      # about 90% of today's 767,071 rows, the "something upstream broke" floor
+
+on_violation: halt      # quarantine | halt — both stop the run; no rows to quarantine in a table
