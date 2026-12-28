@@ -952,6 +952,20 @@ land_storm_events() {
   CURRENT_LAYER=""
 }
 
+# 24: a delimited text file inside a remote zip. GDAL needs the CSV: prefix and
+# the separator to open a .txt; every column lands as text
+land_vsizip_delimited() {
+  local layer="$1" cfg="$2" url member sep where out tmp
+  url=$(expand_aoi_tokens "$(cfg_require "$cfg" source url)")
+  member=$(expand_aoi_tokens "$(cfg_require "$cfg" source member)")
+  sep=$(cfg_require "$cfg" source separator)
+  where=$(expand_aoi_tokens "$(cfg_require "$cfg" filter where)")
+  out=$(bronze_path "$cfg"); tmp=$(tmp_path "$out")
+  claim_temp "$tmp"
+  ogr2ogr -f Parquet "$tmp" "CSV:/vsizip//vsicurl/${url}/${member}" -oo SEPARATOR="$sep" -where "$where" -lco COMPRESSION=ZSTD
+  finish_vector "$layer" "$cfg" "$tmp" "$out"
+}
+
 # ---- Which method lands which layer ----
 # The method for each layer is the one that ran on its first run (see
 # each config's notes). Echoes "<function>|<description>".
@@ -976,6 +990,7 @@ method_for() {
     storm_events_details)  echo "land_storm_events|python scripts/storm_events.py, only the years whose NCEI file name changed" ;;
     storm_events_locations) echo "land_storm_events|python scripts/storm_events.py, the points of the events in config 21" ;;
     nws_forecast_zones)    echo "land_vsizip_where|ogr2ogr /vsizip//vsicurl/, -where" ;;
+    gnis_places)           echo "land_vsizip_delimited|ogr2ogr CSV /vsizip//vsicurl/, -where" ;;
     *)                    echo "" ;;
   esac
 }

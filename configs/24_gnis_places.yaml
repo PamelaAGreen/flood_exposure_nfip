@@ -1,0 +1,43 @@
+name: gnis_places
+description: USGS Geographic Names Information System (GNIS) populated places for the AOI's state (names and points, every column), for the Storm Events place-name check; a table, no geometry until silver.
+
+tool: ogr2ogr
+
+source:
+  url: https://prd-tnm.s3.amazonaws.com/StagedProducts/GeographicNames/DomesticNames/DomesticNames_{state_abbr}_Text.zip
+  member: Text/DomesticNames_{state_abbr}.txt   # inside the zip
+  layer: DomesticNames_{state_abbr}
+  separator: PIPE
+
+filter:
+  bbox: none
+  where: "feature_class = 'Populated Place' AND state_numeric = '{state_fips}'"
+
+output:
+  dir: data/bronze
+  file: bronze_gnis_places.parquet
+  format: parquet   # a table, no geometry
+
+crs:
+  storage: none
+  native: EPSG:4269   # prim_lat_dec/prim_long_dec are NAD83 (the file's metadata XML)
+
+silver:
+  cast: "feature_id:BIGINT,prim_lat_dec:DOUBLE,prim_long_dec:DOUBLE"
+  point_from: "prim_long_dec,prim_lat_dec"   # geometry is built from these
+
+notes: >
+  Used only to map Storm Events place names to towns/cities; its coordinates
+  are never used as an event's location. A village on a town line (for
+  example Pawtuxet) maps to the town its GNIS point falls in.
+  Run by hand, not in the nightly: scripts/01_ingest_bronze.sh gnis_places
+  Every column is landed raw, as text. The state file also lists features of
+  other classes, and some from other states; the filter keeps only this
+  state's populated places (410 for Rhode Island on 2026-12-28).
+  To update: USGS replaces the file under the same name, on no fixed schedule
+  (the Rhode Island file used here is dated 2 November 2026). Rerun the line
+  above; "unchanged" means nothing new. If it was replaced, run
+  scripts/02_optimize_silver.sh --force gnis_places, refresh the lake table
+  with scripts/03_build_datalake.sh refresh silver_gnis_places, and rerun
+  the name check.
+  GNIS spelling can differ from NCEI's (GNIS "Oaklawn", NCEI "OAK LAWN").
