@@ -2,7 +2,8 @@
 
 Run the whole pipeline (bronze → silver → lake) every night without
 anyone touching it, and make failures visible. Two "rungs" of
-orchestration run the same three step scripts: cron first, then Prefect.
+orchestration run the same step scripts: cron first, then Prefect. You
+choose one to schedule the night; this repo uses Prefect.
 Builds on the orchestration kit from
 [Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/).
 
@@ -30,13 +31,14 @@ refresh). That's different from dbt's DAG (used later), which orders
 
 Used by this step (elsewhere in the repo):
 
-- `ingest.sh`, `optimize.sh`, `refresh_lake.sh` (repo root): the three
-  step scripts. Each is a short list of calls to the numbered scripts, so
-  all the logic lives in one place and works the same by hand or on a
-  schedule.
-- `run_nightly.sh` (repo root): rung one. Runs the three steps with
-  `set -e`, a dated log in `logs/`, and a `logs/LAST_RUN_FAILED` marker
-  on failure.
+- `ingest.sh`, `optimize.sh`, `checks.sh`, `refresh_lake.sh`, `transform.sh`
+  (repo root): the five step scripts. `checks.sh` came with step 05 and
+  `transform.sh` with step 07. All the logic lives in them and the numbered
+  scripts they call, so it works the same by hand or on a schedule.
+- `run_nightly.sh` (repo root): rung one, the cron option, and the manual
+  fallback when Prefect isn't running. Runs the five steps with a dated log in
+  `logs/`. The top of the file has the one line to edit for your machine
+  (`ENV_PREFIX`, the `mgis` folder).
 - `nightly_flow.py` (repo root): rung two. A Prefect flow with one task
   per step script, retries, and a 2 AM New York schedule.
 - `scripts/04_pipeline_orchestration.sh`: the morning check and the cron
@@ -48,10 +50,11 @@ Used by this step (elsewhere in the repo):
 
 | Step | Layers or tables | Skipped when |
 |---|---|---|
-| `ingest.sh` | Every layer except NSI, HUC12 and land cover (large downloads that change yearly, or a source that no longer changes; run by hand). Gauge daily values download only the last 90 days. A failed layer keeps its last bronze file and is retried later; the run ends DEGRADED if it never lands. | the new file is byte-identical to the old one |
-| `optimize.sh` | Every silver layer except NSI | bronze isn't newer than silver |
+| `ingest.sh` | The layers in its `LAYERS` list; large or rarely changing sources are landed by hand (the script's header and `01_ingest_bronze.sh list` show the rest). Gauge daily values download only the last 90 days. A failed layer keeps its last bronze file and is retried later; the run ends DEGRADED if it never lands. | the new file is byte-identical to the old one |
+| `optimize.sh` | The silver layers of the nightly sources | bronze isn't newer than silver |
 | `checks.sh` (the contract gate, step 05) | Every contract, between optimize and refresh | never skipped; a broken promise stops the run before the lake is touched |
-| `refresh_lake.sh` | Every silver-backed lake table except NSI, then snapshot expiry | the silver file's checksum hasn't changed |
+| `refresh_lake.sh` | The lake tables of the nightly sources, then snapshot expiry | the silver file's checksum hasn't changed |
+| `transform.sh` (step 07) | Every transform, after the refresh | its SQL, the config files it names and its input tables are unchanged |
 
 On a night with no new data, every step skips its work: in the test run a
 clean ingest pass took 2 min 45 s and the other steps about 11 s
@@ -63,23 +66,29 @@ refreshed nightly.
 
 ## Decisions
 
-**Prefect is the live scheduler; cron is the fallback.** Both would run at
-2 AM, and running both would download the same files twice and compete
-for the lake's single write lock. No cron line is installed here
-(`crontab -l` is empty). `run_nightly.sh` stays in the repo, and
-`scripts/04_pipeline_orchestration.sh cron-install` puts it back if
-needed.
+**Choose one scheduler. Here it is Prefect; `run_nightly.sh` is the cron
+option and the manual fallback.** Both would run at 2 AM, and running both
+would run the pipeline twice a night. No cron line is installed here.
+`scripts/04_pipeline_orchestration.sh cron-install` adds one, and refuses
+while a Prefect `serve` process for this repo is running.
+
+**One run at a time.** `run_nightly.sh` and `nightly_flow.py` lock the same
+file, `logs/nightly.lock`. A second run does nothing: the script notes it in
+`logs/skipped.log` and exits 0, and the flow ends in the state **Skipped**.
+The system drops the lock when the process ends, however it ends. Step
+scripts run by hand take no lock.
 
 **The schedule is 2 AM New York time, stated explicitly.** Cron uses the
 Mac's local time. Prefect uses UTC unless a timezone is given, which
 would have run the flow at 10 PM; the flow's schedule names
 `America/New_York`.
 
-**cron gets the `mgis` tools on its PATH.** cron doesn't activate the
-environment, so `run_nightly.sh` sets `PATH` to the `mgis` bin folder.
-This is an allowed exception to the `CLAUDE.md` rule against writing
-environment prefixes into files, because this file exists to run
-outside a terminal.
+**cron gets the `mgis` environment from `run_nightly.sh`.** cron doesn't
+activate it, so the script puts the `mgis` tools on `PATH` and sets
+`GDAL_DATA`, `GDAL_DRIVER_PATH`, `PROJ_DATA` and `PROJ_NETWORK`, as
+activation would, all from `ENV_PREFIX`. This is an allowed exception to the
+`CLAUDE.md` rule against writing environment prefixes into files, because
+this file exists to run outside a terminal.
 
 **Retries on the Prefect tasks** (2 retries, 2 minutes apart) cover
 `optimize`, `refresh lake` and `transform`. They rescued an early test
@@ -115,7 +124,10 @@ naming each failed layer and the date of its last good ingest. The
 contract gate will not catch this soon: freshness limits are in the
 hundreds of days (FEMA: 400), so a stale layer passes the gate. DEGRADED
 is the signal. Any other nonzero exit from `ingest.sh` is a real failure
-and stops the run at `ingest` as before. The cost is time: a bad night
+and stops the run at `ingest` as before. `run_nightly.sh` does the same: it
+runs the later steps, ends the log `finished DEGRADED`, writes the failed
+layers to `logs/LAST_RUN_DEGRADED` and exits 3. A failure after a partial
+ingest is FAILED (`logs/LAST_RUN_FAILED`, exit 1). The cost is time: a bad night
 holds the later steps back by up to about 50 minutes of waiting plus the
 attempts.
 
@@ -124,7 +136,7 @@ attempts.
 
 ## Running it
 
-Two terminals stay open, with the Mac plugged in and the lid open:
+**Prefect.** Two terminals stay open:
 
 ```bash
 # Terminal 1: the server (UI and run history)
@@ -137,10 +149,21 @@ cd ~/Desktop/Career/Python/natural_hazard_pipeline
 python3 nightly_flow.py
 ```
 
-The dashboard is at http://localhost:4200. If either terminal is closed,
-or the Mac is asleep at 2 AM, the run doesn't happen. If the server also
-shows flows from other projects, list this one's runs with
+The dashboard is at http://localhost:4200. After editing `nightly_flow.py`,
+restart terminal 2: a running `serve` process keeps the code it started with.
+If the server also shows flows from other projects, list this one's runs with
 `prefect flow-run ls --flow-name nightly-ri`.
+
+**Cron, instead of Prefect:**
+
+```bash
+scripts/04_pipeline_orchestration.sh cron-install   # 2 AM on the Mac's clock
+scripts/04_pipeline_orchestration.sh cron-status
+scripts/04_pipeline_orchestration.sh cron-remove
+```
+
+**By hand,** with Prefect stopped or running: `./run_nightly.sh`. The lock
+keeps it from overlapping a scheduled run.
 
 Each morning, check the result with `/04-check-last-night`, or without
 the agent:
@@ -149,15 +172,17 @@ the agent:
 scripts/04_pipeline_orchestration.sh check
 ```
 
+It answers GREEN, DEGRADED, FAILED, SILENT, SKIPPED or RUNNING.
+
 ## Mac setup (once)
 
+- **Keep the Mac awake:** neither option wakes a sleeping Mac, so leave it
+  plugged in, with System Settings → Battery → Options → "Prevent automatic
+  sleeping on power adapter when the display is off" turned on. Cron skips a
+  run it sleeps through.
 - **Full Disk Access for cron:** the repo is under `~/Desktop`, which
   macOS protects. System Settings → Privacy & Security → Full Disk
   Access → **+** → ⌘⇧G → `/usr/sbin/cron` → Open, with the toggle on.
-- **Stay awake on power:** System Settings → Battery → Options →
-  "Prevent automatic sleeping on power adapter when the display is off."
-  Optionally, wake the Mac before the run:
-  `sudo pmset repeat wakeorpoweron MTWRFSU 01:55:00`.
 - **The "would like to administer your computer" pop-up** appears when an
   app changes the crontab. Click Allow.
 
