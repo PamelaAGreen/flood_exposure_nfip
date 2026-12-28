@@ -19,16 +19,26 @@ crontab. The orchestrator never becomes the work.
    configs → optimize changed silver files → refresh the lake tables).
    The commands come from the existing skills and configs — reuse them
    verbatim, never rewrite them.
-2. Show the run script, wait for approval, save as `run_nightly.sh`,
-   `chmod +x`.
+2. This repo already has `run_nightly.sh`: show it and have the user set
+   `ENV_PREFIX` at its top to their `mgis` folder. Write it from the
+   template below only if it is missing; wait for approval, `chmod +x`.
 3. Show the crontab line with the schedule math written out (cron is
    local time on your machine — say what 2 AM means here, and note
    servers usually run UTC). Wait for approval.
-4. Install it WITHOUT touching existing entries (template below).
+4. Install it with `scripts/04_pipeline_orchestration.sh cron-install`,
+   which keeps existing entries and refuses while Prefect is serving
+   `nightly_flow.py` for this repo (choose one scheduler).
 5. Verify: run the script once by hand, show the log it produced, then
    show `crontab -l`. Report and stop.
 
 ## The run script template
+
+The repo's `run_nightly.sh` also does three things a new one must keep:
+it continues after a partial ingest (exit 3) and ends DEGRADED, it takes the
+lock `logs/nightly.lock` that `nightly_flow.py` also takes (a second run
+exits 0 and notes it in `logs/skipped.log`), and it sets `PATH` and the GDAL
+and PROJ variables that activating the environment would set. Never replace
+it with this shorter skeleton.
 
 ```bash
 #!/bin/sh

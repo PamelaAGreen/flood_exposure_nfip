@@ -17,7 +17,7 @@ read-only: it reports; it never fixes.
 1. Determine which scheduler is live (crontab entry, Prefect serve, or
    both). Here the live scheduler is Prefect: the `nightly-ri` flow,
    scheduled for 2:00 AM America/New_York (`crontab -l` is empty; cron is
-   the fallback). Check both if unsure.
+   the alternative). Check both if unsure.
 2. Run the checks below for whichever applies.
 3. Report the verdict in one line first — "last night: GREEN",
    "last night: DEGRADED (ingest failed for fema_nfhl)" or
@@ -33,6 +33,8 @@ skip them.
 
 ```bash
 ls -la logs/LAST_RUN_FAILED 2>/dev/null && echo "FAILED" || echo "no failure marker"
+cat logs/LAST_RUN_DEGRADED 2>/dev/null   # layers a DEGRADED run could not land
+tail -3 logs/skipped.log 2>/dev/null     # runs that did nothing: the lock was held
 ls -t logs/run_*.log | head -1          # newest log
 tail -20 "$(ls -t logs/run_*.log | head -1)"
 ```
@@ -41,6 +43,10 @@ Also confirm the newest log is actually from last night — a missing
 run (laptop asleep, cron not firing) looks like silence, not failure,
 and silence needs calling out explicitly: "no run happened" is a
 worse verdict than "run failed."
+
+A cron run's newest log ends `finished OK`, `finished DEGRADED ...: failed
+layers: <names>` or `FAILED`. A line in `logs/skipped.log` dated today, with
+no run log finished today, is SKIPPED.
 
 ## Prefect checks
 
@@ -78,6 +84,9 @@ still GREEN; mention the retry. `ingest` has no task retries: `ingest.sh`
 retries only its failed layers itself (25 minutes apart), and says so in the
 task log ("Retry 1 of 2 ..."); a green run whose log shows that is still GREEN.
 
+A scheduled run whose state name is `Skipped` did nothing: another nightly
+run held `logs/nightly.lock`. It has no tasks and is never GREEN.
+
 A run whose five tasks all Completed but whose flow state is Failed with a
 message starting `DEGRADED:` is the DEGRADED verdict (below): `ingest.sh`
 could not land some layers after its retries and ended with
@@ -87,7 +96,7 @@ and the ingest task log for the layer names, and the bronze log
 
 Or the UI at http://localhost:4200, filtered to the `nightly-ri` flow.
 
-## The four possible verdicts (always exactly one)
+## The five possible verdicts (always exactly one)
 
 - GREEN: the 2:00 AM `nightly-ri` run started on time and all five tasks
   (ingest, optimize, contract gate, refresh lake, transform) Completed. One
@@ -106,6 +115,9 @@ Or the UI at http://localhost:4200, filtered to the `nightly-ri` flow.
   failed layer with the date of its last good ingest and the last log lines
   of its failure, and STOP. It is never reported as GREEN. The contract gate
   will not catch this soon: freshness limits are in the hundreds of days.
+- SKIPPED: the scheduled run started, found another nightly run holding
+  `logs/nightly.lock`, and did nothing. Report it, then check how the run
+  that held the lock ended.
 - SILENT: didn't run at all. The scheduler or machine was down — often
   the most important verdict of the four, and the easiest to miss.
 

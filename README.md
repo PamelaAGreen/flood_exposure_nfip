@@ -196,7 +196,7 @@ The four numbered scripts print their usage when run with no arguments.
 
 ## The nightly run
 
-Prefect runs the pipeline at 2 AM New York time:
+The pipeline runs at 2 AM:
 
 ```
 ingest ──▶ optimize ──▶ contract gate ──▶ refresh lake ──▶ transform
@@ -207,7 +207,14 @@ few minutes and adds no snapshots. If the gate finds a broken promise,
 the run stops before the lake is touched, and the lake keeps the last
 good data.
 
-Two terminals stay open, with the Mac plugged in:
+## Scheduling the nightly
+
+Choose **one**: Prefect or cron. Both lock `logs/nightly.lock`, so two runs
+never overlap, but with both on, the pipeline runs twice a night.
+
+### Prefect (what this repo uses)
+
+Run history, retries and a web interface. Two terminals stay open:
 
 ```bash
 # Terminal 1: the Prefect server (dashboard at http://localhost:4200)
@@ -220,11 +227,41 @@ cd ~/Desktop/Career/Python/natural_hazard_pipeline
 python3 nightly_flow.py
 ```
 
-After editing `nightly_flow.py`, restart terminal 2. Changes to the step
-scripts, configs or contracts take effect on the next run.
+The schedule is 2 AM New York time, set in `nightly_flow.py`. After editing
+that file, restart terminal 2. Changes to the step scripts, configs or
+contracts take effect on the next run.
 
-**Each morning:** `/04-check-last-night` with the agent, or
-`scripts/04_pipeline_orchestration.sh check` without it.
+### Cron
+
+Nothing stays open; logs go to `logs/`. It runs at 2 AM on the Mac's clock.
+
+1. Set `ENV_PREFIX` at the top of `run_nightly.sh` to your `mgis` folder
+   (`mamba env list` shows it).
+2. Stop the Prefect flow if it is running, then:
+
+```bash
+scripts/04_pipeline_orchestration.sh cron-install   # add the line
+scripts/04_pipeline_orchestration.sh cron-status    # show the crontab
+scripts/04_pipeline_orchestration.sh cron-remove    # take it out
+```
+
+`run_nightly.sh` and `cron-install` are written for macOS (`lockf`,
+`caffeinate`).
+
+### Each morning
+
+`/04-check-last-night` with the agent, or
+`scripts/04_pipeline_orchestration.sh check` without it. **DEGRADED** means
+some downloads failed and their last good files were kept; **SKIPPED** means
+the run did nothing because another one held the lock.
+
+### On macOS
+
+- Neither option wakes a sleeping Mac: keep it plugged in and awake. Cron
+  skips a run it sleeps through.
+- For a repo under Desktop or Documents, cron needs Full Disk Access: System
+  Settings → Privacy & Security → Full Disk Access → **+** → ⌘⇧G →
+  `/usr/sbin/cron`.
 
 ## The data
 

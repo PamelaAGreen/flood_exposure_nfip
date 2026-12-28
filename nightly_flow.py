@@ -1,8 +1,11 @@
 from prefect import flow, task
 from prefect.schedules import Cron
-import subprocess, sys
+from prefect.states import Completed
+import fcntl, os, subprocess, sys
 
 PARTIAL = 3                                        # ingest.sh: ran, but some layers failed
+# One nightly run at a time: this flow and run_nightly.sh lock the same file
+LOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs", "nightly.lock")
 
 @task(retries=2, retry_delay_seconds=120, task_run_name="{step_name}")
 def run(step_name: str, cmd: str, partial_ok: bool = False):
@@ -23,6 +26,17 @@ def run(step_name: str, cmd: str, partial_ok: bool = False):
 
 @flow(name="nightly-ri", log_prints=True)
 def nightly_ri():
+    os.makedirs(os.path.dirname(LOCK), exist_ok=True)
+    with open(LOCK, "a") as lock:                  # held until the file closes
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            message = "another nightly run holds logs/nightly.lock; nothing was run"
+            print(message)
+            return Completed(name="Skipped", message=message)
+        steps()
+
+def steps():
     # ingest retries failed layers itself (25 min apart), so no task retries;
     # a partial ingest lets the rest of the night run, then flags the run
     degraded = run.with_options(retries=0)("ingest", "./ingest.sh", partial_ok=True)

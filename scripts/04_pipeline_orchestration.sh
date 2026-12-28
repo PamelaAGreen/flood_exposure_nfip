@@ -9,10 +9,12 @@
 # Usage (run from the repo root):
 #
 #   scripts/04_pipeline_orchestration.sh check
-#       Morning check: a one-line verdict (GREEN, DEGRADED, FAILED, SILENT
-#       or, while it is still going, RUNNING), then the evidence. DEGRADED
-#       = every task Completed but ingest could not land some layers (the
-#       flow ends Failed with a "DEGRADED:" message); it names them. Prefect: the
+#       Morning check: a one-line verdict (GREEN, DEGRADED, SKIPPED, FAILED,
+#       SILENT or, while it is still going, RUNNING), then the evidence.
+#       DEGRADED = every step ran but ingest could not land some layers (the
+#       flow ends Failed with a "DEGRADED:" message; the cron log ends
+#       "finished DEGRADED"); it names them. SKIPPED = the run did nothing
+#       because another nightly run held logs/nightly.lock. Prefect: the
 #       scheduled run of the flow named in nightly_flow.py (its name, cron
 #       string and timezone are read from there) for the most recent slot,
 #       its tasks and the next slot. A failed task is named; no scheduled
@@ -31,14 +33,14 @@
 #   scripts/04_pipeline_orchestration.sh cron-install ["<schedule>"]
 #       Add the run_nightly.sh line to the crontab, keeping every other
 #       line. Default schedule: "0 2 * * *" (2:00 AM local). Does nothing
-#       if the line is already there.
+#       if the line is already there. Refuses while a Prefect serve process
+#       (nightly_flow.py) for this repo is running.
 #
 #   scripts/04_pipeline_orchestration.sh cron-remove
 #       Remove only the run_nightly.sh line, keeping every other line.
 #
-# Don't schedule cron and Prefect at the same time: both would run the
-# same pipeline and compete for the lake's write lock. Prefect is the
-# live scheduler now; cron-install is for switching back.
+# Don't schedule cron and Prefect at the same time: the shared lock stops
+# two runs from overlapping, but not from running one after the other.
 
 set -euo pipefail
 
@@ -59,6 +61,25 @@ COMMAND="$1"
 
 REPO="$(pwd)"
 CRON_LINE_PATH="${REPO}/${RUN_SCRIPT}"
+
+# The last good ingest of each layer named, from the bronze log
+last_good() {
+  local layer good list=""
+  for layer in $1; do
+    good=$(grep -E "^[0-9-]+ [0-9:]+  ${layer}  rows=" "$BRONZE_LOG" 2>/dev/null | tail -1 | cut -c1-19)
+    list+="${list:+, }${layer} (last good ingest ${good:-not in the bronze log})"
+  done
+  echo "$list"
+}
+
+# Process ids of Python processes serving nightly_flow.py from this repo
+serve_pids() {
+  local pid cwd
+  for pid in $(pgrep -f '[Pp]ython[^ ]* .*nightly_flow\.py' || true); do
+    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    if [[ -n "$cwd" && "$cwd" -ef "$REPO" ]]; then echo "$pid"; fi
+  done
+}
 
 case "$COMMAND" in
 
@@ -130,11 +151,7 @@ PY
       elif [[ "$R_STATE" == Failed && -z "$BAD_TASK" && "$R_MSG" == *"DEGRADED:"* ]]; then
         # every task Completed, but some ingest layers failed: name each one
         # with the date of its last good ingest (kept bronze file) from the bronze log
-        DEG_LIST=""
-        for LAYER in $(sed -n 's/.*failed layers: *//p' <<<"$R_MSG"); do
-          GOOD=$(grep -E "^[0-9-]+ [0-9:]+  ${LAYER}  rows=" "$BRONZE_LOG" 2>/dev/null | tail -1 | cut -c1-19)
-          DEG_LIST+="${DEG_LIST:+, }${LAYER} (last good ingest ${GOOD:-not in the bronze log})"
-        done
+        DEG_LIST=$(last_good "$(sed -n 's/.*failed layers: *//p' <<<"$R_MSG")")
         P_VERDICT="DEGRADED: the ${SLOT_LABEL} ${FLOW_NAME} run finished all tasks, but ingest failed for ${DEG_LIST:-an unnamed layer}; bronze kept from earlier runs"
       elif [[ "$R_STATE" == Failed || "$R_STATE" == Crashed ]]; then
         P_VERDICT="FAILED: the ${SLOT_LABEL} ${FLOW_NAME} run ended ${R_STATE}${BAD_TASK:+ at the '${BAD_TASK}' task}"
@@ -142,6 +159,8 @@ PY
         P_VERDICT="SILENT: no future ${FLOW_NAME} run is scheduled; the serve process isn't running"
       elif [[ "$R_STATE" == Running ]]; then
         P_VERDICT="RUNNING: the ${SLOT_LABEL} ${FLOW_NAME} run started ${R_START} and is still going"
+      elif [[ "$R_STATE" == Skipped ]]; then
+        P_VERDICT="SKIPPED: the ${SLOT_LABEL} ${FLOW_NAME} run did nothing: another nightly run held logs/nightly.lock"
       else
         P_VERDICT="GREEN: the ${SLOT_LABEL} ${FLOW_NAME} run started ${R_START} and all tasks Completed${RETRIED:+ (needed a retry: ${RETRIED})}"
       fi
@@ -158,6 +177,11 @@ PY
         C_VERDICT="FAILED: ${MARKER} exists (cron run failed; see the newest log)"
       elif [[ -n "$NEWEST_LOG" && "$NEWEST_LOG" == *"run_${TODAY}_"* ]] && tail -1 "$NEWEST_LOG" | grep -q "finished OK"; then
         C_VERDICT="GREEN: cron run today finished OK"
+      elif [[ -n "$NEWEST_LOG" && "$NEWEST_LOG" == *"run_${TODAY}_"* ]] && tail -1 "$NEWEST_LOG" | grep -q "finished DEGRADED"; then
+        DEG_LIST=$(last_good "$(tail -1 "$NEWEST_LOG" | sed -n 's/.*failed layers: *\(.*\) ===$/\1/p')")
+        C_VERDICT="DEGRADED: today's cron run finished all steps, but ingest failed for ${DEG_LIST:-an unnamed layer}; bronze kept from earlier runs"
+      elif grep -q "^$(date +%Y-%m-%d) " "${LOG_DIR}/skipped.log" 2>/dev/null; then
+        C_VERDICT="SKIPPED: today's cron run did nothing: another nightly run held logs/nightly.lock"
       else
         C_VERDICT="SILENT: no cron run finished OK today"
       fi
@@ -165,7 +189,7 @@ PY
 
     # One verdict: the worst of the live schedulers
     VERDICT=""
-    for word in FAILED SILENT DEGRADED RUNNING GREEN; do
+    for word in FAILED SILENT DEGRADED SKIPPED RUNNING GREEN; do
       for v in "$P_VERDICT" "$C_VERDICT"; do
         if [[ -z "$VERDICT" && "$v" == "$word"* ]]; then VERDICT="$v"; fi
       done
@@ -219,6 +243,12 @@ PY
 
   cron-install)
     SCHEDULE="${2:-0 2 * * *}"
+    SERVING=$(serve_pids | tr '\n' ' ')
+    if [[ -n "$SERVING" ]]; then
+      echo "Not installed. Prefect is serving nightly_flow.py for this repo (process ${SERVING% }), so cron would run the pipeline a second time." >&2
+      echo "Choose one: stop that process (Ctrl-C in its terminal), then run cron-install again." >&2
+      exit 1
+    fi
     if crontab -l 2>/dev/null | grep -qF "$CRON_LINE_PATH"; then
       echo "Already installed:"
       crontab -l | grep -F "$CRON_LINE_PATH"
@@ -226,10 +256,9 @@ PY
     fi
     echo "Before:"; crontab -l 2>/dev/null || echo "(no crontab)"
     # Keep every existing line and add ours
-    (crontab -l 2>/dev/null; echo "${SCHEDULE} ${CRON_LINE_PATH}") | crontab -
+    # (crontab -l fails when there is no crontab yet: that is not an error)
+    (crontab -l 2>/dev/null || true; echo "${SCHEDULE} ${CRON_LINE_PATH}") | crontab -
     echo "After:"; crontab -l
-    echo
-    echo "Reminder: stop the Prefect serve process if it's running, so the two don't both run."
     ;;
 
   cron-remove)
