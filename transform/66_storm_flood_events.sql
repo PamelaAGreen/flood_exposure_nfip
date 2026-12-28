@@ -18,13 +18,27 @@
 -- IN THE AOI: a county-based event (cz_type 'C') is kept when its county
 --   (STATE_FIPS and CZ_FIPS) is an AOI county. A zone-based event (cz_type
 --   'Z') is kept when its zone number (CZ_FIPS) is a zone in
---   lake.silver_nws_forecast_zones. The others are dropped and counted (the
---   query at the end). The zone table holds only today's zones, so an event
---   in a zone that no longer exists is one of those dropped.
+--   lake.silver_nws_forecast_zones (zone_known true).
+--
+-- ZONES NOT IN THE ZONE TABLE: the table holds only today's zones, so an old
+--   event can carry a zone number that no longer exists, and where that zone
+--   was cannot be told.
+--     AOI covers the whole state: the event is in the AOI wherever the zone
+--       was, so it is kept with zone_known false; it can only count for the
+--       whole AOI.
+--     AOI is part of a state: it may or may not be in the AOI, so it is
+--       dropped and counted (the query at the end).
+--   WHOLE STATE means: every zone in the zone table (the whole state's zones)
+--   has at least 95% of its area inside the AOI counties, measured in
+--   EPSG:5070 (measure_crs, configs/_aoi.yaml). Rhode Island's zones are
+--   99.8% to 100% covered; without any one of its counties, at least one
+--   zone is under 0.1% covered.
 --
 -- COLUMNS:
 --   county_fips   5 digits, county-based events only
 --   zone_code     3 characters, as in the zone table; zone-based events only
+--   zone_known    zone-based events only: false when the zone is not in the
+--                 zone table (whole-state AOIs only); null for county events
 --   begin_date, end_date
 --     Parsed from BEGIN_DATE_TIME and END_DATE_TIME, text like
 --     '29-MAR-10 16:00:00', and kept as dates in the event's local time zone:
@@ -59,11 +73,22 @@ WITH f AS (
   WHERE EVENT_TYPE IN ('Flash Flood', 'Flood', 'Coastal Flood', 'Storm Surge/Tide', 'Debris Flow')
     AND year(strptime(BEGIN_DATE_TIME, '%d-%b-%y %H:%M:%S')) >= 1996
 ),
+-- true when the AOI counties cover every zone of the state (header)
+aoi AS (
+  SELECT coalesce(bool_and(ST_Area(ST_Intersection(z.g, c.g)) >= 0.95 * ST_Area(z.g)), false) AS whole_state
+  FROM (SELECT ST_Union_Agg(ST_Transform(geometry, 'EPSG:4326', 'EPSG:5070', true)) AS g
+        FROM lake.silver_nws_forecast_zones GROUP BY ZONE) z,
+       (SELECT ST_Union_Agg(ST_Transform(geometry, 'EPSG:4326', 'EPSG:5070', true)) AS g
+        FROM lake.silver_tiger_counties) c
+),
 placed AS (
   SELECT f.*,
          CASE WHEN CZ_TYPE = 'C' THEN c.GEOID END AS county_fips,
-         CASE WHEN CZ_TYPE = 'Z' THEN z.ZONE END AS zone_code
+         CASE WHEN CZ_TYPE = 'Z' THEN coalesce(z.ZONE, printf('%03d', f.CZ_FIPS)) END AS zone_code,
+         CASE WHEN CZ_TYPE = 'Z' THEN z.ZONE IS NOT NULL END AS zone_known,
+         a.whole_state
   FROM f
+  CROSS JOIN aoi a
   LEFT JOIN lake.silver_tiger_counties c
     ON f.CZ_TYPE = 'C' AND c.GEOID = printf('%02d%03d', f.STATE_FIPS, f.CZ_FIPS)
   -- a zone can have several records in the zone table: one row per code.
@@ -82,6 +107,7 @@ SELECT
   CZ_FIPS AS cz_fips,
   county_fips,
   zone_code,
+  zone_known,
   CASE WHEN strftime(begin_ts, '%Y%m') = BEGIN_YEARMONTH THEN begin_ts::DATE
        ELSE error('event ' || EVENT_ID || ': begin date ' || BEGIN_DATE_TIME || ' is not in ' || BEGIN_YEARMONTH)::DATE END AS begin_date,
   CASE WHEN strftime(end_ts, '%Y%m') = END_YEARMONTH THEN end_ts::DATE
@@ -97,12 +123,16 @@ SELECT
     ELSE error('event ' || EVENT_ID || ': unreadable DAMAGE_PROPERTY ' || damage)::DOUBLE
   END AS property_damage_usd
 FROM placed
-WHERE county_fips IS NOT NULL OR zone_code IS NOT NULL
+WHERE county_fips IS NOT NULL OR zone_known
+   OR (CZ_TYPE = 'Z' AND whole_state
+       AND STATE_FIPS IN (SELECT STATEFP::INTEGER FROM lake.silver_tiger_counties))
 ORDER BY event_id;
 
--- Flood events of the source that were dropped as outside the AOI
+-- Flood events of the source that were dropped as outside the AOI, and those
+-- kept with an unknown zone
 SELECT s.CZ_TYPE AS cz_type, count(*) AS flood_events, count(t.event_id) AS kept,
-       count(*) - count(t.event_id) AS dropped
+       count(*) - count(t.event_id) AS dropped,
+       count(*) FILTER (t.zone_known = false) AS kept_unknown_zone
 FROM lake.silver_storm_events_details s
 LEFT JOIN lake.storm_flood_events t ON t.event_id = s.EVENT_ID
 WHERE s.EVENT_TYPE IN ('Flash Flood', 'Flood', 'Coastal Flood', 'Storm Surge/Tide', 'Debris Flow')
