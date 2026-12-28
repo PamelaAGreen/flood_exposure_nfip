@@ -16,18 +16,21 @@ flowchart LR
     S13["NOAA NCEI Storm Events, details and locations (CSV files per year)"]
     S14["National Weather Service public forecast zones (ZIP, run by hand)"]
     S15["USGS GNIS populated places (ZIP, run by hand)"]
+    S16["National Weather Service gauges, flood stages and historic crests (API)"]
+    S17["USGS Water Data: annual peaks (run by hand) and 15-minute gage height around flood episodes (API)"]
+    S18["NOAA CO-OPS tide stations (run by hand) and water levels around flood episodes (API)"]
   end
 
   subgraph INGEST["Ingest (downloads only)"]
-    I1["scripts/01_ingest_bronze.sh - GDAL (ogr2ogr, gdal_translate), curl, and scripts/storm_events.py"]
+    I1["scripts/01_ingest_bronze.sh - GDAL (ogr2ogr, gdal_translate), curl, scripts/storm_events.py and scripts/flood_gauges.py"]
   end
 
   subgraph LAKE["Lake"]
     direction LR
     BRONZE["Bronze: data/bronze/ - bronze_layer.parquet in native CRS, plus land cover raster"]
     SILVER["Silver: data/silver/ - silver_layer.parquet, EPSG:4326, repaired, Hilbert sorted, bbox column"]
-    CATALOG["DuckLake catalog: data/catalog/groundwork.ducklake, data in data/lake/ - seventeen lake.silver_* tables"]
-    GOLD["Gold: lake.structures_master, lake.huc12_summary, lake.huc12_occupancy, lake.buildings, lake.aoi_outline, and the town tables lake.unit_flood_exposure, lake.unit_nfip_claims, lake.unit_nfip_policies, lake.unit_flood_summary, the timeline lake.unit_timeline, and the flood episode tables lake.storm_flood_events, lake.storm_event_units, lake.unit_episodes, lake.storm_name_check, lake.storm_summary"]
+    CATALOG["DuckLake catalog: data/catalog/groundwork.ducklake, data in data/lake/ - twenty-two lake.silver_* tables"]
+    GOLD["Gold: lake.structures_master, lake.huc12_summary, lake.huc12_occupancy, lake.buildings, lake.aoi_outline, and the town tables lake.unit_flood_exposure, lake.unit_nfip_claims, lake.unit_nfip_policies, lake.unit_flood_summary, the timeline lake.unit_timeline, and the flood episode tables lake.storm_flood_events, lake.storm_event_units, lake.unit_episodes, lake.storm_name_check, lake.storm_summary, and the gauge tables lake.flood_gauges, lake.gauge_episode_levels, lake.episode_gauge_summary, lake.gauge_notes"]
     BRONZE -->|"Optimize: scripts/02_optimize_silver.sh - DuckDB"| SILVER
     CATALOG -->|"Transform: transform.sh - DuckDB SQL"| GOLD
   end
@@ -45,7 +48,8 @@ flowchart LR
     D2["Anyone: opens the public map in a browser"]
   end
 
-  S1 & S3 & S4 & S5 & S6 & S7 & S8 & S9 & S10 & S11 & S12 & S13 & S14 & S15 --> I1
+  S1 & S3 & S4 & S5 & S6 & S7 & S8 & S9 & S10 & S11 & S12 & S13 & S14 & S15 & S16 & S17 & S18 --> I1
+  GOLD -.->|"flood episode dates, for the next night"| I1
   I1 --> BRONZE
   SILVER --> GATE
   GATE -->|"Refresh - DuckLake"| CATALOG

@@ -85,10 +85,13 @@ Used by this step (elsewhere in the repo):
 - `configs/21` to `24`, `scripts/storm_events.py`,
   `configs/_place_names.csv` and `transform/66` to `70`: the flood episodes
   on the timeline (see "Flood episodes" below).
+- `configs/25` to `29`, `scripts/flood_gauges.py` and `transform/71` to `74`:
+  the river and tide gauge lines on the timeline (see "River and tide gauges"
+  below).
 
 ## The web layers
 
-Ten files in `web/data/`, 58,014,543 bytes (55.33 MB) in all. 1 MB is 1,048,576 bytes.
+Fourteen files in `web/data/`, 58,237,101 bytes (55.54 MB) in all. 1 MB is 1,048,576 bytes.
 "Features" is what I counted by decoding the file's tiles at the maximum zoom
 or, for the JSON, the rows; the lake row counts are in the checks the script
 prints.
@@ -103,8 +106,12 @@ prints.
 | `buildings` | `lake.buildings` | 12 | 397,288 | 13–14 | 20.24 MB |
 | `aoi_outline` | `lake.aoi_outline` | 1 | 1 | 6–14 | 0.08 MB |
 | `unit_timeline` (JSON) | `lake.unit_timeline` | 5 | 1,960 | none | 0.14 MB |
-| `unit_episodes` (JSON) | `lake.unit_episodes` | 10 | 1,150 | none | 0.23 MB |
+| `unit_episodes` (JSON) | `lake.unit_episodes` | 11 | 1,150 | none | 0.25 MB |
 | `storm_summary` (JSON) | `lake.storm_summary` | 5 | 1 | none | 0.0001 MB |
+| `flood_gauges` (JSON) | `lake.flood_gauges` | 5 | 13 | none | 0.0015 MB |
+| `gauge_levels` (JSON) | `lake.gauge_episode_levels` | 5 | 1,690 | none | 0.16 MB |
+| `episode_gauges` (JSON) | `lake.episode_gauge_summary`, `unit_type = 'aoi'` | 11 | 130 | none | 0.03 MB |
+| `gauge_notes` (JSON) | `lake.gauge_notes` | 5 | 1 | none | 0.0001 MB |
 
 Notes on the table:
 
@@ -121,7 +128,8 @@ Notes on the table:
 - `huc12`, `huc12_occupancy` and `gauges` are still in `configs/_web.yaml`
   and the export script, but their files are no longer in `web/data/` and the
   map does not read them. Run `scripts/10_export_web.sh huc12` (or the others)
-  to make them again.
+  to make them again. `flood_gauges` is a different layer: the river and tide
+  gauges of the timeline.
 - `flood_zones` keeps three columns (`FLD_ZONE`, `ZONE_SUBTY`, `SFHA_TF`). The
   filter repeats the 0.2% band rule from `transform/10_structures_master.sql`
   only to choose which polygons to draw.
@@ -219,6 +227,55 @@ right.
   one village.
 - Tested in headless Chrome at 1280×650 and at 390×800; not on a real phone or
   in other browsers.
+
+## River and tide gauges on the timeline
+
+Under each flood episode in a year's list, the flood category reached at the
+gauges, for example "River gauges: major at 6 of 9 (2 stop at minor) · Tide:
+minor". Click a year, or press Enter on the chart, to keep the list open; the
+gauge line then lists each gauge with its category and highest level. With a
+town or city selected, the line is "At this gauge (name): category, level". A
+town or city without a gauge shows the whole area's line in grey, labelled "In
+the AOI:", with a note that it has no gauge.
+
+### Sources
+
+| Config | Source | How it runs | Rhode Island |
+|---|---|---|---|
+| `25_nws_gauges` | NWS gauges, flood stages and historic crests | nightly | 31 gauges in the box |
+| `26_usgs_peaks` | USGS annual peaks | by hand | 2,651 rows |
+| `27_usgs_episode_levels` | USGS 15-minute gage height, episode windows from 2008 | nightly | 12 sites, 520,548 rows |
+| `28_noaa_tide_stations` | NOAA CO-OPS stations, thresholds and datums | by hand | 36 stations |
+| `29_noaa_episode_levels` | NOAA water levels (MLLW), episode windows from 1996 | nightly | 5 stations, 767,071 rows |
+
+The episode dates come from the lake, so in a nightly run a new episode gets
+its readings the following night.
+
+### Transforms
+
+| Table | What it is | Rhode Island |
+|---|---|---|
+| `lake.flood_gauges` (71) | gauges inside the area with a flood stage; tide thresholds converted to MLLW; town within 500 m | 9 river, 4 tide |
+| `lake.gauge_episode_levels` (72) | category at each gauge for each episode | 1,690 rows |
+| `lake.episode_gauge_summary` (73) | counts for the whole area and for each town with a gauge | 1,690 rows |
+| `lake.gauge_notes` (74) | the figures the "?" and About quote | 1 row |
+
+### Decisions and limits
+
+- **Window:** 1 day before an episode to 3 days after, cut where the next
+  episode's window begins; an episode's own days are never cut.
+- **Today's NWS flood stages** rate every episode, for rivers and tides. NOAA's
+  National Ocean Service thresholds are lower; About gives one episode they
+  would rate higher (they do so in 13).
+- **A category applies at the gauge,** not across the town or city.
+- **Minimums.** Readings that cover under 90% of the window, or have a gap over
+  2 hours, give "or higher", unless a dated peak or crest decides it. "Major or
+  higher" shows as "major".
+- **No record is not "no flood".** Westerly has no record for 93 of the 130
+  episodes: its readings begin in 2023.
+- **Crests the readings contradict** (all readings within 1 hour more than
+  0.5 ft lower) are left out.
+- **Only gauges inside the area** with a flood stage are shown.
 
 ## The gold tables added in this step
 
@@ -454,8 +511,8 @@ panel says they can be offset by a few metres from the imagery.
 - **Phantoms with a USA Structures building nearby.** 287 of the 1,268 in-AOI
   phantoms have a USA Structures building within 20 m. They stay phantoms,
   because `transform/10_structures_master.sql` still uses Overture.
-- **Subbasins and gauges on the map.** The map no longer shows them, and the
-  gauge-gap outline went with them. `lake.huc12_summary`, `lake.huc12_occupancy`
+- **Subbasins and USGS gauge locations on the map.** The map no longer shows
+  them, and the gauge-gap outline went with them. `lake.huc12_summary`, `lake.huc12_occupancy`
   and the gauge tables are still built nightly.
 - **Policies and claims not placed in a town.** Records with a county but no
   usable tract are counted for the county only (the `unit_not_assigned` file);

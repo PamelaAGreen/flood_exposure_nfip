@@ -34,9 +34,11 @@ the transforms and the spatial joins. Step 10 adds the web map.
 (step 10), and the town tables `unit_flood_exposure`, `unit_nfip_claims`,
 `unit_nfip_policies` and `unit_flood_summary` (transforms 59 to 64),
 `unit_timeline` (65), and the flood episode tables `storm_flood_events`,
-`storm_event_units`, `unit_episodes`, `storm_name_check` and `storm_summary` (66 to 70), all built
-by the nightly transforms. The map reads `unit_flood_summary`, `unit_timeline`
-and `unit_episodes`.
+`storm_event_units`, `unit_episodes`, `storm_name_check` and `storm_summary` (66 to 70), and the
+river and tide gauge tables `flood_gauges`, `gauge_episode_levels`,
+`episode_gauge_summary` and `gauge_notes` (71 to 74), all built by the nightly
+transforms. The map reads `unit_flood_summary`, `unit_timeline`,
+`unit_episodes` and the four gauge tables.
 
 The results are screening-level estimates from public data, not a risk
 assessment; see "Limits of the data" in
@@ -78,7 +80,7 @@ prompts, in order). Start there for the details.
 | **06 Architecture** | Draws the system as it runs today and defends every box: a diagram, a decision log and named risks. No code | [`06_architecture/`](06_architecture/) | none | `06-draw-the-architecture`, `06-defend-the-architecture` |
 | **07 Idempotency and transforms** | Proves the nightly run is safe to rerun, then builds derived lake tables from numbered SQL files, each with a grain check | [`07_idempotency_determinism/`](07_idempotency_determinism/) | `transform.sh` | `07-make-it-idempotent`, `07-add-a-transform`, `07-dev-sandbox` |
 | **08 Spatial joins** | Joins the structures to HUC12 watersheds and FEMA flood bands (SFHA, 0.2%, outside), summarizes each watershed with its gauges, and benchmarks the join in DuckDB and SedonaDB | [`08_spatial_joins/`](08_spatial_joins/) | `transform.sh` | `08-the-big-join`, `08-benchmark-an-engine`, `07-add-a-transform`, `07-dev-sandbox` |
-| **10 Web map** | Exports the gold tables as PMTiles and JSON and publishes a static MapLibre map with GitHub Pages: towns colored by flood exposure, flood insurance policies and claims, a timeline with NOAA flood episodes, flood zones, one polygon per building, an outline of the area, and four basemaps | [`10_web_map/`](10_web_map/) | `scripts/10_export_web.sh` | `10-export-web-layers`, `07-add-a-transform`, `07-dev-sandbox` |
+| **10 Web map** | Exports the gold tables as PMTiles and JSON and publishes a static MapLibre map with GitHub Pages: towns colored by flood exposure, flood insurance policies and claims, a timeline with NOAA flood episodes and river and tide gauge flood categories, flood zones, one polygon per building, an outline of the area, and four basemaps | [`10_web_map/`](10_web_map/) | `scripts/10_export_web.sh` | `10-export-web-layers`, `07-add-a-transform`, `07-dev-sandbox` |
 
 **Architecture:** how the pieces fit together is in [`docs/architecture.mmd`](docs/architecture.mmd) (Mermaid diagram), with the reasons and named risks in [`docs/architecture-decisions.md`](docs/architecture-decisions.md).
 
@@ -292,6 +294,11 @@ set there with the CRS settings (`silver_crs: EPSG:4326` for storage,
 | `22` | NOAA NCEI Storm Events, location points | `silver_storm_events_locations` |
 | `23` | National Weather Service public forecast zones, by hand | `silver_nws_forecast_zones` |
 | `24` | USGS GNIS populated places (place-name mapping only), by hand | `silver_gnis_places` |
+| `25` | National Weather Service river and tide gauges, with flood stages and historic crests | `silver_nws_gauges` |
+| `26` | USGS annual peaks at those gauges' sites, by hand | `silver_usgs_peaks` |
+| `27` | USGS 15-minute gage height around each flood episode | `silver_usgs_episode_levels` |
+| `28` | NOAA CO-OPS tide stations, with flood thresholds and datums, by hand | `silver_noaa_tide_stations` |
+| `29` | NOAA CO-OPS water levels around each flood episode | `silver_noaa_episode_levels` |
 
 ## Choosing an AOI
 

@@ -204,6 +204,32 @@ const CONFIG = {
     underOneClaim: 'under 1 claim',
     more: '+{n} more',
     episodesFailed: 'The flood episodes did not load',
+
+    // River and tide gauge flood categories under each episode (transforms 71
+    // to 73). summaryUrl has the whole area's line per episode; a selected
+    // unit's own gauges are read from levelsUrl. {type}, {category}, {n},
+    // {total}, {name}, {result} are replaced.
+    gauges: {
+      listUrl: 'data/flood_gauges.json',
+      levelsUrl: 'data/gauge_levels.json',
+      summaryUrl: 'data/episode_gauges.json',
+      typeName: { river: 'River gauges', tide: 'Tide' },
+      riverLine: '{type}: {category} at {n} of {total}',   // total: gauges with a record
+      stopAtMinor: ' ({n} stop at minor)',                  // said beside moderate and major
+      tideLine: '{type}: {category}',
+      noneRiver: '{type}: none of {total} reached minor',
+      noneTide: '{type}: none reached minor',
+      noRecordLine: '{type}: no record',
+      orHigher: '{category} or higher',                     // not after major
+      level: '{ft} ft',
+      topMinor: 'top stage: minor',
+      atGauge: 'At this gauge ({name}): {result}',
+      noGauge: 'No river or tide gauge in {name}',
+      inArea: 'In the AOI: {line}',
+      pinHint: 'Click the year, or press Enter, to list the gauges',
+      close: 'Close',
+      failed: 'The gauge categories did not load',
+    },
     caveat: 'Dollars as paid, not adjusted for inflation · No policy counts before {first_policy_year} · One storm can dominate a year',
     helpLabel: 'About this chart',
     help: [
@@ -214,6 +240,8 @@ const CONFIG = {
       'A solid tick is an event placed in the selected {unit} by its location points or place name. A hollow tick is zone-wide: it covers the whole National Weather Service forecast zone, not one place. A short grey tick means the {unit} has claims in that episode but no event is recorded there.',
       'Claims are matched to an episode by date only, from 1 day before it to 2 days after, which does not show that it caused them. Claims outside every episode, and episodes without a record, are why some claims in the bars have no tick.',
       'NOAA’s damage estimates are not shown: {damage_missing_pct}% of the flood records here have none. {damage_zero}Large figures can be county totals attached to one village.',
+      'Gauge lines give the highest flood category reached at river and tide gauges from 1 day before an episode to 3 days after it (less where the next episode begins), compared with today’s NWS flood stages. “Major at 6 of 9” means that 6 gauges reached major, of the 9 with a record for those dates.',
+      'A category applies at the gauge, not across the {unit}. Some gauges have no stage above minor. “Or higher” means the readings have gaps, so the water may have gone higher. {gauge_sparse}Click a year, or press Enter on the chart, to keep it open and list the gauges.',
     ],
     loadFailed: 'The timeline data did not load',
   },
@@ -229,6 +257,17 @@ const CONFIG = {
     zeroFrom: 'Every record from {year} on is zero{claims}. ',
     claimsPaid: ' although claims were paid',
     loadFailed: 'The Storm Events figures did not load',
+  },
+
+  // The gauge figures the "?" and About quote (transform 74): {gauge_sparse} and
+  // {gauge_nos}, each a sentence built from the file
+  gaugeNotes: {
+    url: 'data/gauge_notes.json',
+    sparse: 'Some gauges ({place} before {year}, for example) often have no record for an episode. ',
+    sparsePlain: 'Some gauges often have no record for an episode. ',
+    // left out where the file's nos_date is null
+    nos: ' NOAA’s National Ocean Service thresholds are lower and would rate some coastal floods higher: on {date}, {nos} rather than {nws}.',
+    loadFailed: 'The gauge notes did not load',
   },
 
   // Flood bands. suffix: the part of a town column name that names the band,
@@ -566,6 +605,10 @@ const CONFIG = {
         'Placement. A county-based event goes to every {unit} holding one of its location points (or the nearest within 500 m). Without points, it goes to the {unit} its place name means, using {unit} names, USGS GNIS populated places and a short hand list; this is less precise. A zone-based event, inland or coastal, goes to every {unit} with more than 5 percent of its area in the National Weather Service forecast zone. Events that fit no {unit} count for the whole area only.',
         'Name check. Where a record has both a reported place and location points, the two fall in the same {unit} about {name_agree_pct} percent of the time, and {name_near_agree_pct} percent when the point is within half a mile of the named place. This measures whether the record agrees with itself, not whether it is right.',
         'Damage. NOAA’s damage estimates are not shown. {damage_missing_pct} percent of the flood records here have none. {damage_zero}Large figures can be county totals attached to one village.',
+      ] },
+      { heading: 'River and tide gauges', paragraphs: [
+        'Sources: river levels from the US Geological Survey (USGS), flood stages and historic crests from the National Weather Service, and tide levels and coastal flood thresholds from NOAA. For each flood episode, the level at a gauge is the highest of its readings, annual peak and NWS crests from 1 day before to 3 days after. River levels are gage height; tide levels are feet above mean lower low water. Only gauges inside the area, with a flood stage, are shown.',
+        'Flood stages are today’s, so a past flood is rated by current standards.{gauge_nos}',
       ] },
       { heading: 'Not placed in a {unit}', paragraphs: [
         'Some policies and claims have a county but not a census tract that could be split across {units} (older tract codes, or no block group). They are not spread across {units}: they are counted for the county only, and have no shape on the map. Records with no county at all, or in a county outside the area, are in no total (about 1 percent of the claims in Rhode Island).',

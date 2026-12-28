@@ -84,7 +84,7 @@ Date: 2026-11-05
 Date: 2026-12-28
 State: current (configs 21 to 24, transforms 66 to 70). Reasons as recorded in the config notes and transform headers.
 
-- Sources → NCEI Storm Events details and locations run nightly (a year is downloaded again only when its file changes); NWS forecast zones and USGS GNIS populated places are added by hand. The gate now covers seventeen silver tables.
+- Sources → NCEI Storm Events details and locations run nightly (a year is downloaded again only when its file changes); NWS forecast zones and USGS GNIS populated places are added by hand. The gate then covered seventeen silver tables.
 - Events → Flash Flood, Flood and Debris Flow are inland; Coastal Flood and Storm Surge/Tide are coastal; from 1996, grouped into NCEI's episodes.
 - Placement → location points where there are any, else the place name (less precise), and for zone-based events every town with more than 5% of its area in the zone. GNIS is used only to map place names to towns/cities; its coordinates are never used as an event's location.
 - Claims → matched by date of loss, 1 day before to 2 days after: a wider window puts far more claims between two episodes. A match does not show cause.
@@ -94,3 +94,14 @@ State: current (configs 21 to 24, transforms 66 to 70). Reasons as recorded in t
 - Limits → today's forecast zones only; the hand list of place names is Rhode Island's, and the map's statement about county totals was seen in its records.
 - Where it is written down → [`10_web_map/README.md`](../10_web_map/README.md), "Flood episodes on the timeline".
 
+## River and tide gauges on the timeline
+
+Date: 2026-12-28
+State: current (configs 25 to 29, transforms 71 to 74). Reasons as recorded in the config notes and transform headers.
+
+- Sources → NWS gauges and the two episode-window level downloads run nightly, with the same retry and DEGRADED behaviour as the other sources; USGS annual peaks and NOAA tide stations are run by hand. The gate now covers twenty-two silver tables.
+- Episode windows only → every 15-minute value since 2007 would be millions of rows for mostly dry days. The dates come from the lake, so a new episode's readings arrive the following night.
+- Stages → today's NWS flood stages for rivers and tides; NOS thresholds are kept for the About comparison only.
+- Which gauges → inside the AOI counties, with a flood stage; a category applies at the gauge, not across the town/city.
+- Missing data → incomplete readings give a minimum ("or higher") or no record, never a guess.
+- Where it is written down → [`10_web_map/README.md`](../10_web_map/README.md), "River and tide gauges on the timeline".

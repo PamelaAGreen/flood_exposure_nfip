@@ -1,8 +1,9 @@
 /* The timeline strip: claims paid (bars) and policies in force (line) by year,
    one chart with dollars on the left axis and policies on the right, in SVG,
    with a tick under the bars for each flood episode (inland row, coastal row).
-   The rows come from transforms 65 (years) and 68 (episodes) as exported;
-   nothing is totalled here. Text and settings are in config.js (timeline);
+   The rows come from transforms 65 (years), 68 (episodes) and 71 to 73 (gauge
+   categories) as exported; nothing is totalled here. Hovering a year shows it;
+   a click or Enter pins it, and its gauge lines then open a list. Text and settings are in config.js (timeline);
    app.js passes in the formatters and the dates. */
 (function () {
   'use strict';
@@ -46,6 +47,9 @@
     let byUnit = null;          // Map: unit_id -> rows in year order
     let episodes = null;        // Map: unit_id -> Map: year -> episodes
     let shown = null;           // { id, name }
+    let gauges = null;          // { list, level: Map gauge|episode, area: Map episode }
+    let pinned = false;         // the tooltip stays on its year and can be used
+    let listed = null;          // episode_id whose gauges are listed
     let rows = [];
     let at = null;              // index of the year pointed at
     let slot = 0;               // width of one year, px
@@ -75,6 +79,95 @@
         }
       }
     };
+    const setGauges = (list, levels, summary) => {
+      gauges = {
+        list,
+        level: new Map(levels.map((l) => [l.gauge_id + '|' + l.episode_id, l])),
+        area: new Map(summary.map((s) => [s.episode_id, s])),
+      };
+    };
+
+    // ---- gauge categories as text
+    const G = T.gauges;
+    const RANK = ['no record', 'below minor', 'minor', 'moderate', 'major'];
+    const fillIn = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k]);
+    // One gauge's result: 'moderate or higher, 14.5 ft'
+    function gaugeResult(g, e) {
+      const l = gauges.level.get(g.gauge_id + '|' + e.episode_id);
+      if (!l) return { text: 'no record', rank: 0, ft: 0 };
+      // "or higher" says nothing after major, the highest category there is
+      const name = l.at_least && l.category !== 'major' ? fillIn(G.orHigher, { category: l.category }) : l.category;
+      const known = l.max_ft !== null;
+      return { text: known ? name + ', ' + fillIn(G.level, { ft: l.max_ft.toFixed(1) }) : name, rank: RANK.indexOf(l.category), ft: known ? l.max_ft : 0 };
+    }
+    // The whole area's line for an episode: one part for each type of gauge
+    function areaLine(e) {
+      const s = gauges.area.get(e.episode_id);
+      if (!s) return null;
+      const out = [];
+      for (const type of ['river', 'tide']) {
+        if (!s[type + '_n_total']) continue;
+        const category = s[type + '_top_category'];
+        const values = { type: G.typeName[type], category, n: s[type + '_n_at_top'], total: s[type + '_n_with_record'] };
+        if (category === 'no record') out.push(fillIn(G.noRecordLine, values));
+        else if (category === 'below minor') out.push(fillIn(type === 'river' ? G.noneRiver : G.noneTide, values));
+        else {
+          const stop = s[type + '_n_minor_only'];
+          out.push(fillIn(type === 'river' ? G.riverLine : G.tideLine, values)
+            + (type === 'river' && category !== 'minor' && stop ? fillIn(G.stopAtMinor, { n: stop }) : ''));
+        }
+      }
+      return out.join(' · ');
+    }
+    // The area's gauges for one episode, river then tide, highest first
+    function gaugeList(e) {
+      const rows = gauges.list.map((g) => ({ g, r: gaugeResult(g, e) }));
+      rows.sort((a, b) => a.g.gauge_type.localeCompare(b.g.gauge_type) || b.r.rank - a.r.rank || b.r.ft - a.r.ft || a.g.name.localeCompare(b.g.name));
+      const ul = html('ul', 'tl-gauge-list');
+      for (const { g, r } of rows) {
+        const li = ul.appendChild(html('li', 'tl-gauge-' + g.gauge_type));
+        li.appendChild(html('span', 'tl-gauge-name', g.name));
+        li.appendChild(html('span', 'tl-gauge-result', r.text + (g.top_category === 'minor' ? ' (' + G.topMinor + ')' : '')));
+      }
+      return ul;
+    }
+    // What goes under one episode: the whole area's gauge line (a button when
+    // the year is pinned), or the selected unit's own gauges; a unit without a
+    // gauge gets the area's line in grey, labelled as the area's
+    function addGauges(item, e, text) {
+      if (!gauges) return;
+      if (shown.id !== T.aoiId) {
+        const own = gauges.list.filter((x) => x.unit_id === shown.id);
+        const area = own.length ? '' : areaLine(e);
+        if (area) {
+          const line = fillIn(G.inArea, { line: area });
+          item.appendChild(html('p', 'tl-gauges tl-gauges-area', line));
+          text.push(line);
+        }
+        for (const g of own) {
+          const line = fillIn(G.atGauge, { name: g.name, result: gaugeResult(g, e).text });
+          item.appendChild(html('p', 'tl-gauges', line));
+          text.push(line);
+        }
+        return;
+      }
+      const line = areaLine(e);
+      if (!line) return;
+      text.push(line);
+      if (!pinned) { item.appendChild(html('p', 'tl-gauges', line)); return; }
+      const open = listed === e.episode_id;
+      const button = item.appendChild(html('button', 'tl-gauges', line));
+      button.type = 'button';
+      button.dataset.episode = e.episode_id;
+      button.setAttribute('aria-expanded', String(open));
+      button.addEventListener('click', () => {
+        listed = open ? null : e.episode_id;
+        point(at);
+        tip.querySelector('[data-episode="' + e.episode_id + '"]').focus();
+      });
+      if (open) item.appendChild(gaugeList(e));
+    }
+
     const episodesIn = (year) => (episodes && shown && episodes.get(shown.id) && episodes.get(shown.id).get(year)) || [];
 
     // '2010-03-29' -> its parts, with no time zone involved
@@ -107,7 +200,7 @@
       if (year < T.eventsFrom) return { note: T.noRecords };
       const all = episodesIn(year);
       if (!all.length) return { note: T.noEpisodes };
-      const list = all.slice(0, T.listed);
+      const list = pinned ? all : all.slice(0, T.listed);    // a pinned year scrolls
       return { list, more: all.length - list.length };
     }
 
@@ -272,6 +365,14 @@
       mark.setAttribute('visibility', 'visible');
       const text = lines(rows[at]);
       tip.replaceChildren(...text.map((t) => html('p', null, t)));
+      tip.classList.toggle('is-pinned', pinned);
+      if (pinned) {
+        const close = tip.appendChild(html('button', 'tl-close', '×'));
+        close.type = 'button';
+        close.setAttribute('aria-label', G.close);
+        // focus first, while a year is still set, so the chart does not reopen it
+        close.addEventListener('click', () => { chart.focus(); unpoint(); });
+      }
       const found = yearEpisodes(rows[at].year);
       if (found.note) {
         tip.appendChild(html('p', 'tl-tip-note', found.note));
@@ -285,19 +386,44 @@
         first.appendChild(document.createTextNode(head));
         item.appendChild(html('p', 'tl-episode-detail', detail));
         text.push(head, detail);
+        addGauges(item, e, text);
       }
       if (found.more > 0) {
         const more = T.more.replace('{n}', F.int(found.more));
         tip.appendChild(html('p', 'tl-tip-note', more));
         text.push(more);
       }
+      if (gauges && shown.id !== T.aoiId && !gauges.list.some((g) => g.unit_id === shown.id)) {
+        const none = fillIn(G.noGauge, { name: shown.name });
+        tip.appendChild(html('p', 'tl-tip-note', none));
+        text.push(none);
+      } else if (gauges && shown.id === T.aoiId && !pinned && (found.list || []).length) {
+        tip.appendChild(html('p', 'tl-tip-note', G.pinHint));
+      }
       tip.hidden = false;
+      // grows upwards, and scrolls before it leaves the map. Pinned, it takes the
+      // pointer, so it sits above the chart to leave the other years clickable.
+      const box = chart.getBoundingClientRect();
+      tip.style.bottom = pinned ? chart.clientHeight + 'px' : '';
+      // the top it can grow to: the header, or the panel that clips it on a phone
+      let top = document.querySelector('.app-header').getBoundingClientRect().bottom;
+      for (let el = chart.parentElement; el && el !== document.body; el = el.parentElement) {
+        if (getComputedStyle(el).overflowY !== 'visible') top = Math.max(top, el.getBoundingClientRect().top);
+      }
+      tip.style.maxHeight = Math.max(120, pinned ? box.top - top - 8 : box.bottom - 12) + 'px';
       const right = x + slot + 8;
       tip.style.left = (right + tip.offsetWidth <= chart.clientWidth ? right : Math.max(0, x - 8 - tip.offsetWidth)) + 'px';
       $('tl-live').textContent = text.join('. ');
     }
+    function pin(i) {
+      pinned = true;
+      listed = null;
+      point(i);
+    }
     function unpoint() {
       at = null;
+      pinned = false;
+      listed = null;
       tip.hidden = true;
       if (mark) mark.setAttribute('visibility', 'hidden');
     }
@@ -348,19 +474,42 @@
     setOpen(true);
 
     const yearAt = (e) => Math.floor((e.clientX - chart.getBoundingClientRect().left - PAD.left) / slot);
-    const onPointer = (e) => { if (rows.length && slot) point(yearAt(e)); };
-    chart.addEventListener('pointermove', onPointer);
-    chart.addEventListener('pointerdown', onPointer);
+    chart.addEventListener('pointermove', (e) => { if (rows.length && slot && !pinned) point(yearAt(e)); });
+    // A click or tap pins the year; on the pinned year again, it lets go
+    chart.addEventListener('pointerdown', (e) => {
+      if (!rows.length || !slot) return;
+      const i = Math.max(0, Math.min(rows.length - 1, yearAt(e)));
+      if (pinned && i === at) { pinned = false; listed = null; point(i); } else pin(i);
+    });
     // A finger lifting is not a reason to hide what was tapped
-    chart.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') unpoint(); });
+    chart.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch' && !pinned) unpoint(); });
     chart.addEventListener('focus', () => { if (at === null && chart.matches(':focus-visible')) point(rows.length - 1); });
-    chart.addEventListener('blur', unpoint);
+    chart.addEventListener('blur', () => { if (!pinned) unpoint(); });
+    // A click anywhere else lets the pinned year go
+    document.addEventListener('pointerdown', (e) => {
+      // (a button that redraws the tooltip is no longer in it by now)
+      if (pinned && !e.composedPath().some((n) => n === tip || n === chart)) unpoint();
+    });
+    tip.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();          // the first Esc unpins, not closing the details
+      pinned = false;
+      listed = null;
+      chart.focus();
+      point(at);
+    });
     chart.addEventListener('keydown', (e) => {
       const from = at === null ? rows.length - 1 : at;
       const to = { ArrowLeft: from - 1, ArrowRight: from + 1, Home: 0, End: rows.length - 1 }[e.key];
       if (to !== undefined) {
         e.preventDefault();
+        listed = null;
         point(to);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        pin(from);
+        const first = tip.querySelector('button.tl-gauges') || tip.querySelector('button.tl-close');
+        if (first) first.focus();
       } else if (e.key === 'Escape' && at !== null) {
         e.stopPropagation();        // the first Esc closes the year, not the details
         unpoint();
@@ -371,6 +520,7 @@
     return {
       setRows(data) { setRows(data); render(); },
       setEpisodes(data) { setEpisodes(data); render(); },
+      setGauges(list, levels, summary) { setGauges(list, levels, summary); render(); },
       show(id, name) {
         if (!shown || shown.id !== id) unpoint();
         shown = { id, name };

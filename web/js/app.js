@@ -12,6 +12,7 @@
   let map = null;
   let towns = null;            // Map: unit_id -> attributes, read once from the zoom-7 tiles
   let stormSummary = null;     // the Storm Events figures (null until loaded)
+  let gaugeNotes = null;       // the gauge figures in the text (transform 74)
   let notAssigned = null;      // the not-assigned file, summed (null until loaded)
   let notAssignedFailed = false;
   let current = null;          // the last computed classes, used by the legend and the ranked list
@@ -79,7 +80,13 @@
     const na = notAssigned;
     const percent = (key) => (stormSummary && stormSummary[key] !== null && stormSummary[key] !== undefined
       ? String(Math.round(stormSummary[key])) : '–');
+    const G = C.gaugeNotes;
+    const n = gaugeNotes;
     return {
+      gauge_sparse: n && n.sparse_place
+        ? G.sparse.replace('{place}', n.sparse_place).replace('{year}', String(n.sparse_readings_from)) : G.sparsePlain,
+      gauge_nos: n && n.nos_date
+        ? G.nos.replace('{date}', dateText(n.nos_date)).replace('{nos}', n.nos_category).replace('{nws}', n.nws_category) : '',
       damage_missing_pct: percent('damage_missing_pct'),
       damage_zero: stormSummary && stormSummary.damage_zero_from
         ? C.stormSummary.zeroFrom.replace('{year}', String(stormSummary.damage_zero_from))
@@ -96,7 +103,7 @@
   }
   const fill = (text) => {
     const t = tokens();
-    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|name_agree_pct|name_near_agree_pct)\}/g, (_, k) => t[k]);
+    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|name_agree_pct|name_near_agree_pct|gauge_sparse|gauge_nos)\}/g, (_, k) => t[k]);
   };
 
   const bandById = (id) => C.bands.find((b) => b.id === id);
@@ -1377,6 +1384,13 @@
       redraw();
     });
 
+    // The gauge figures the "?" and About quote
+    fetchJson(C.gaugeNotes.url).then((rows) => {
+      gaugeNotes = rows[0];
+      renderAbout();
+      timelineHelp.set(C.timeline.help);
+    }).catch((err) => showError(C.gaugeNotes.loadFailed + ': ' + err.message, err));
+
     // The Storm Events figures: the texts that quote them are drawn again
     fetchJson(C.stormSummary.url).then((rows) => {
       stormSummary = rows[0];
@@ -1406,6 +1420,10 @@
     fetchJson(C.timeline.episodesUrl).then((rows) => timeline.setEpisodes(rows)).catch((err) => {
       showError(C.timeline.episodesFailed + ': ' + err.message, err);
     });
+    const G = C.timeline.gauges;
+    Promise.all([G.listUrl, G.levelsUrl, G.summaryUrl].map((url) => fetchJson(url)))
+      .then(([list, levels, summary]) => timeline.setGauges(list, levels, summary))
+      .catch((err) => showError(G.failed + ': ' + err.message, err));
 
     // Handles for testing
     window.floodMap = {

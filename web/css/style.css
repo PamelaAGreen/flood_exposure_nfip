@@ -136,6 +136,8 @@ body {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
 }
 .pop p { margin: 0.3rem 0; }
+/* the chart's help is the longest: wider, so it does not scroll on a laptop */
+#tl-help .pop { width: min(24rem, calc(100vw - 16px)); }
 
 /* Band buttons: one row */
 .segmented {
@@ -524,6 +526,19 @@ select {
   pointer-events: none;
 }
 .tl-tip p { margin: 0; }
+.tl-gauges { display: block; color: var(--ink); }
+.tl-gauges-area { color: var(--muted); }
+/* pinned: it takes the pointer, wraps, and scrolls (max-height set by timeline.js) */
+.tl-tip.is-pinned { pointer-events: auto; white-space: normal; width: max-content; max-width: min(30rem, 100%); overflow-y: auto; }
+.tl-close { float: right; margin: -0.1rem -0.2rem 0 0.5rem; padding: 0 0.3rem; font: inherit; font-size: 1rem; line-height: 1.1; border: 0; background: none; color: var(--muted); cursor: pointer; }
+button.tl-gauges { width: 100%; margin: 0.1rem 0 0; padding: 0.05rem 0; font: inherit; text-align: left; background: none; border: 0; cursor: pointer; }
+button.tl-gauges::after { content: ' ▸'; color: var(--muted); }
+button.tl-gauges[aria-expanded="true"]::after { content: ' ▾'; }
+button.tl-gauges:hover { text-decoration: underline; }
+.tl-gauge-list { margin: 0.1rem 0 0.2rem; padding: 0 0 0 0.7rem; list-style: none; }
+.tl-gauge-list li { display: flex; justify-content: space-between; gap: 0.9rem; }
+.tl-gauge-list li.tl-gauge-river + li.tl-gauge-tide { margin-top: 0.25rem; }
+.tl-gauge-result { text-align: right; color: var(--muted); }
 .tl-tip p:first-child { font-weight: 700; }
 .tl-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .tl-foot p { margin: 0; font-size: 0.7rem; line-height: 1.25; color: var(--muted); }
@@ -549,6 +564,7 @@ select {
   .panel-right { display: block; }
   .panel-right > .ranking { min-height: 0; }
   .rk-list { max-height: 16rem; }
+  .tl-tip { white-space: normal; max-width: 100%; }
   .app-header h1 { font-size: 1.02rem; }
 
   /* The details panel becomes a bottom sheet over the map */
