@@ -25,9 +25,26 @@ const COLORS = {
   noValue: '#bdbdbd',     // a town with no value for the measure shown (hatched on top)
 };
 
-// NSI point size by zoom (radius, px): about 1 px across at zoom 10, full size from 13
-const POINT_RADIUS = ['interpolate', ['linear'], ['zoom'], 10, 0.6, 11, 1, 12, 1.7, 13, 2.5, 14, 3, 17, 6];
+// NSI points. The 100-year and additional-risk points are drawn at every zoom,
+// so they show where flood-exposed buildings cluster; the grey points outside
+// both fade in from OUTSIDE_FROM. Radius in px by zoom. Zoomed out, the points
+// are small and faint so that overlapping ones read as density and the town
+// shading shows through, and red and orange are a little larger than grey.
+const OUTSIDE_FROM = 11;
+const FLOOD_RADIUS = ['interpolate', ['linear'], ['zoom'], 7, 0.6, 9, 0.9, 10, 1.1, 11, 1.4, 12, 1.9, 13, 2.5, 14, 3, 17, 6];
+const FLOOD_OPACITY = ['interpolate', ['linear'], ['zoom'], 7, 0.35, 9, 0.45, 10, 0.55, 11, 0.7, 12, 0.9];
+const OUTSIDE_RADIUS = ['interpolate', ['linear'], ['zoom'], 11, 0.9, 12, 1.6, 13, 2.5, 14, 3, 17, 6];
 const POINT_STROKE = ['interpolate', ['linear'], ['zoom'], 11, 0, 14, 0.6];
+const FLOOD_PAINT = {
+  'circle-radius': FLOOD_RADIUS,
+  'circle-color': ['match', ['get', 'flood_band'], 'SFHA', COLORS.structSfha, COLORS.structPct02],
+  'circle-stroke-color': '#ffffff',
+  'circle-stroke-width': POINT_STROKE,
+  'circle-opacity': FLOOD_OPACITY,
+  'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 0.9],
+};
+// the 100-year points above the additional-risk ones
+const FLOOD_SORT = { 'circle-sort-key': ['match', ['get', 'flood_band'], 'SFHA', 1, 0] };
 
 const CONFIG = {
   // What one reporting unit is called. Change it here for another area: every
@@ -136,6 +153,7 @@ const CONFIG = {
     towns:       { url: 'data/towns.pmtiles',       layer: 'towns' },
     flood_zones: { url: 'data/flood_zones.pmtiles', layer: 'flood_zones' },
     structures:  { url: 'data/structures.pmtiles',  layer: 'structures' },
+    flood_points: { url: 'data/flood_points.pmtiles', layer: 'flood_points' },
     buildings:   { url: 'data/buildings.pmtiles',   layer: 'buildings' },
     aoi_outline: { url: 'data/aoi_outline.pmtiles', layer: 'aoi_outline' },
   },
@@ -183,7 +201,7 @@ const CONFIG = {
   ],
   defaultBand: 'ext500',
   bandHint: '100-year and 500-year include all buildings within each flood zone. ' +
-    'Additional risk: buildings outside the 100-year flood zone that would flood in a 500-year flood. ' +
+    'Additional risk: buildings outside the 100-year flood zone that fall in the 500-year flood zone. ' +
     'Many municipalities now plan for the 500-year flood as storms grow larger and more frequent.',
   bandHintFixed: 'This measure does not depend on the flood band.',
 
@@ -492,12 +510,12 @@ const CONFIG = {
         'The code behind it works for any area of interest: the area is set in one configuration file, and Rhode Island is the worked example shown here.',
       ] },
       { heading: 'How to read the map', paragraphs: [
-        'The three flood bands. 100-year is the FEMA special flood hazard area (a 1 percent chance of flooding in any year). Additional risk is the area outside it that would flood in a 500-year flood (the 0.2 percent annual chance zone, including areas protected by levees). 500-year is the two together.',
+        'The three flood bands. 100-year is the FEMA special flood hazard area (a 1 percent chance of flooding in any year). Additional risk means buildings outside the 100-year flood zone that fall in the 500-year flood zone (the 0.2 percent annual chance zone, including areas protected by levees). 500-year is the two together.',
         'Colors. Choose what to color by under Measure. The default is each {unit}’s share of its own buildings, so a large one and a small one can be compared; the total measures follow the size of the {unit} and show where the most buildings or people are. People are shown at night and by day; the daytime figures count people at work and school too, so a {unit}’s two shares can differ a lot. The fill fades out as you zoom in and is gone by zoom 14, leaving the outlines so the buildings and imagery show; zoom out to see it. The three flood bands share one color scale, with breaks taken from the 500-year values, so the same color means the same amount in all three. The insurance and claims measures do not depend on the flood band.',
         'Hatched {units} have no value for the measure shown: fewer than 50 buildings in the 100-year zone for the policy ratio, and fewer than 50 policies at the start for the change in policies. The counts are always in the {unit} details.',
         'Policies per 100 buildings. A policy is an insured unit, not a building: a condominium building can hold many, some policies cover only contents, and some cover commercial buildings. So a ratio of 100 or more means many policies per building, not full coverage. It is not the share of buildings or households insured, and no count of uninsured buildings or people is given. A policy’s zone is the zone it was rated in, not today’s map.',
         '{Unit} numbers are estimates. The flood insurance data have no street addresses. Policies and claims are located by census block group, and each is split across the {units} of its census tract by where the tract’s buildings are. So {unit} figures can be fractional (shown rounded) and are not exact counts.',
-        'Buildings and NSI points. Building outlines (shown when zoomed in to a neighborhood) are colored by the flood band of the outline, using FEMA’s rule: a building is in a flood zone if any part of it touches the zone, however small the overlap. The {unit} numbers count buildings the same way, so they match the outlines. Value and people come from the NSI points linked to those buildings. NSI points (shown when zoomed in to a {unit}, until the outlines appear) mark one spot for each structure, usually inside its building, so a building that only touches a zone at a corner is outside by its point. Grey outlines have no NSI point: they are counted as buildings but add no value or people.',
+        'Buildings and NSI points. Building outlines (shown when zoomed in to a neighborhood) are colored by the flood band of the outline, using FEMA’s rule: a building is in a flood zone if any part of it touches the zone, however small the overlap. The {unit} numbers count buildings the same way, so they match the outlines. Value and people come from the NSI points linked to those buildings. NSI points mark one spot for each structure (those in a flood band show from the whole-area view until the outlines appear; those outside both appear only when zoomed in further), usually inside its building, so a building that only touches a zone at a corner is outside by its point. Grey outlines have no NSI point: they are counted as buildings but add no value or people.',
       ] },
       { heading: 'Flood insurance and claims', paragraphs: [
         'Source: FEMA, OpenFEMA NFIP Redacted Policies and Redacted Claims (v3), for the area’s state. This product uses the Federal Emergency Management Agency’s OpenFEMA API, but is not endorsed by FEMA. Policies in force are policy terms in effect on a date: effective on or before it, ending after it, and not cancelled by it, counted by the number of policies each term stands for. The latest date shown is {ref_date}, the last month-end the policy file covers (FEMA’s file runs about six weeks behind). The first date is {first_date}, the first year-end with a full year of earlier terms behind it; it may be low by about 1 percent.',
@@ -532,13 +550,16 @@ const CONFIG = {
     ],
   },
 
-  // The "?" beside Layers. {points_scale} and {outlines_scale} are the map
-  // scales at the zooms where those layers switch on, and {popup_scale} where
-  // a point's details open, at the area's latitude.
+  // The "?" beside Layers. {grey_scale} and {outlines_scale} are the map
+  // scales at the zooms where the grey points and the building outlines appear,
+  // and {popup_scale} where a point's details open, at the area's latitude.
   layersHelp: {
     label: 'When layers appear',
     paragraphs: [
-      'NSI points appear when zoomed in to a {unit} (about {points_scale}) and switch off closer in, at about {outlines_scale}, where the building outlines appear. You can turn the points back on there. Click a point for its details from about {popup_scale}.',
+      'NSI points in the 100-year zone (dark red) and with additional risk (orange) show from the whole-area view, every one of them, so you can see where flood-exposed buildings cluster. Zoomed out they overlap: deeper color means more points close together.',
+      'Additional risk means buildings outside the 100-year flood zone that fall in the 500-year flood zone.',
+      'Grey “outside both” points appear only when zoomed in (about {grey_scale} and closer), fading in. Click a point for its details from about {popup_scale}.',
+      'The NSI points switch off at about {outlines_scale}, where the building outlines appear. You can turn them back on there.',
       'Building outlines appear when zoomed in to a neighborhood (about {outlines_scale} and closer).',
       'A switch is greyed out where the view is too far out to draw its layer. Scales are approximate.',
     ],
@@ -562,7 +583,8 @@ const CONFIG = {
   },
 
   // Overlay layers, in drawing order. Each entry is a switch in the panel.
-  //   layers         MapLibre layer specs (the source is added for you)
+  //   layers         MapLibre layer specs (the overlay's source is added for you,
+  //                  unless a spec names its own)
   //   belowLabels    draw under the basemap's place names
   //   aboveSelected  draw above the selected-town outline
   //   auto           optional: the switch turns itself on at zoom on (and off at
@@ -638,42 +660,47 @@ const CONFIG = {
       id: 'structures',
       label: 'NSI points',   // used by the toggle and the legend
       source: 'structures',
-      auto: { on: 10, off: 13 },
+      // on from the whole-area view, off where the building outlines appear
+      auto: { on: 0, off: 13 },
+      outsideFrom: OUTSIDE_FROM,   // where the grey points begin, for the "?" text
       popupFrom: 12,   // the tiles below zoom 12 carry only the flood band
-      belowLabels: false,
+      belowLabels: true,   // on at every zoom, so town names stay readable over them
       aboveSelected: true,
-      // Two layers, so the 100-year and additional-risk points are drawn above
-      // the grey ones everywhere (a sort order within one layer holds only
-      // inside a tile). Every point is in one of the two.
+      // Separate layers, so the 100-year and additional-risk points are drawn
+      // above the grey ones everywhere (a sort order within one layer holds only
+      // inside a tile). Below zoom 10 they come from their own small file (the
+      // structures tiles start at 10).
       layers: [{
         id: 'structures-circle',            // outside both, or no band
         type: 'circle',
         'source-layer': 'structures',
-        minzoom: 10,
+        minzoom: OUTSIDE_FROM,
         filter: ['!', ['in', ['get', 'flood_band'], ['literal', ['SFHA', '0.2 PCT']]]],
         paint: {
-          'circle-radius': POINT_RADIUS,
+          'circle-radius': OUTSIDE_RADIUS,
           'circle-color': COLORS.structOutside,
           'circle-stroke-color': '#ffffff',
           'circle-stroke-width': POINT_STROKE,
-          // faint while the points are dense, so the town shading shows
-          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 11, 0.6, 12, 0.9],
-          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 0.9],
+          // fades in, so the town shading and the flood points stay readable
+          'circle-opacity': ['interpolate', ['linear'], ['zoom'], OUTSIDE_FROM, 0, 12, 0.6, 13, 0.9],
+          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 0.6, 13, 0.9],
         },
+      }, {
+        id: 'structures-circle-flood-far',
+        type: 'circle',
+        source: 'flood_points',
+        'source-layer': 'flood_points',
+        maxzoom: 10,
+        layout: FLOOD_SORT,
+        paint: FLOOD_PAINT,
       }, {
         id: 'structures-circle-flood',
         type: 'circle',
         'source-layer': 'structures',
         minzoom: 10,
         filter: ['in', ['get', 'flood_band'], ['literal', ['SFHA', '0.2 PCT']]],
-        layout: { 'circle-sort-key': ['match', ['get', 'flood_band'], 'SFHA', 1, 0] },
-        paint: {
-          'circle-radius': POINT_RADIUS,
-          'circle-color': ['match', ['get', 'flood_band'], 'SFHA', COLORS.structSfha, COLORS.structPct02],
-          'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': POINT_STROKE,
-          'circle-opacity': 0.9,
-        },
+        layout: FLOOD_SORT,
+        paint: FLOOD_PAINT,
       }],
       popup: 'structurePopup',
     },

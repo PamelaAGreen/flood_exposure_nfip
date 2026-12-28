@@ -95,7 +95,8 @@ prints.
 | `towns` | `lake.unit_flood_summary`, `unit_type = 'county_subdivision'` | 43 | 39 | 7–12 | 0.21 MB |
 | `unit_not_assigned` (JSON) | `lake.unit_flood_summary`, `unit_type = 'county_unassigned'` | 11 | 5 | none | 0.001 MB |
 | `flood_zones` | `lake.silver_fema_nfhl`, filtered to the SFHA and 0.2% polygons | 3 | 7,185 (+2 allowed misses) | 8–14 | 6.99 MB |
-| `structures` | `lake.structures_master`, `in_aoi AND NOT is_phantom` | 10 | 360,549 | 11–14 | 19.88 MB |
+| `structures` | `lake.structures_master`, `in_aoi AND NOT is_phantom` | 10 | 360,549 | 10–14 | 27.02 MB |
+| `flood_points` | `lake.structures_master`, the same rows in the 100-year or additional-risk band | 1 | 27,709 | 7–9 | 0.36 MB |
 | `buildings` | `lake.buildings` | 12 | 397,288 | 13–14 | 20.24 MB |
 | `aoi_outline` | `lake.aoi_outline` | 1 | 1 | 6–14 | 0.08 MB |
 
@@ -118,9 +119,13 @@ Notes on the table:
 - `flood_zones` keeps three columns (`FLD_ZONE`, `ZONE_SUBTY`, `SFHA_TF`). The
   filter repeats the 0.2% band rule from `transform/10_structures_master.sql`
   only to choose which polygons to draw.
-- `structures` are the NSI points, labeled "NSI points" on the map, shown from
-  zoom 10 until the building outlines appear at zoom 13; every point is in
-  every zoom, and a point's details open from zoom 12.
+- `structures` are the NSI points, labeled "NSI points" on the map. The points
+  in the 100-year and additional-risk bands show from the whole-area view until
+  the building outlines appear at zoom 13; those outside both fade in from zoom
+  11. Every point is in every zoom of its file, and a point's details open from
+  zoom 12.
+- `flood_points` is only the flood-band points (27,709), for zooms 7 to 9,
+  below the first zoom of the `structures` file.
 - `buildings` keeps `occ_cls`, `matched`, `n_nsi`, `use_type`, `occ_codes`,
   `flood_band`, `flood_band_nsi`, `val_struct` and the four population columns.
   `build_id`, `main_occtype` and `val_cont` stay in the lake. The address

@@ -127,6 +127,21 @@ layers:
     layer: structures
     card: Structure points
 
+  # The NSI points in a flood band only, for the zooms below the structures
+  # layer's first (the map shows them from the whole-area view). Like the
+  # flood_zones WHERE, the filter only chooses which rows to draw; the bands
+  # are defined in transform/10_structures_master.sql.
+  - name: flood_points
+    source: lake.structures_master
+    filter: "in_aoi AND NOT is_phantom AND flood_band IN ('SFHA', '0.2 PCT')"
+    columns:
+      - flood_band
+    output:
+      format: pmtiles
+      path: web/data/flood_points.pmtiles
+    layer: flood_points
+    card: Flood points
+
   - name: buildings
     source: lake.buildings
     filter: none
@@ -275,9 +290,9 @@ layers:
 
 notes: >
   Row counts at design time: huc12 76, huc12_occupancy 387, flood_zones 7,187,
-  gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,549, buildings
-  397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960.
-  The map uses towns, flood_zones, structures, buildings, aoi_outline,
+  gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,549, flood_points
+  27,709, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960.
+  The map uses towns, flood_zones, structures, flood_points, buildings, aoi_outline,
   unit_not_assigned and unit_timeline; the
   huc12, huc12_occupancy and gauges entries stay so a gauge or subbasin map
   can be rebuilt from them, but their files are no longer in web/data/.

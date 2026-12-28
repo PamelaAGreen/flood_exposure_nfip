@@ -79,8 +79,9 @@ aoi_value() {
 # gets --force, --layer and --output; see the build step.
 # A layer may set SPLIT_ZOOM to be built in two parts and joined: zooms from
 # MIN_ZOOM to SPLIT_ZOOM-1 keep only the column LOW_INCLUDE, zooms from
-# SPLIT_ZOOM up keep every column. Such a layer drops nothing, so every zoom
-# must hold every lake row.
+# SPLIT_ZOOM up keep every column.
+# ALL_ZOOMS=1: the layer drops nothing, so every zoom is checked for every
+# lake row, not only the max zoom (split layers set it too).
 # A layer may also set the zoom-max tolerance for missing polygons:
 # TOL_ID_COL (the source column that names a polygon), TOL_AREA_M2 (a missing
 # polygon must be smaller), TOL_STRUCTURES (no structure in this table may
@@ -88,7 +89,7 @@ aoi_value() {
 # without matching them). Layers without TOL_ID_COL allow no missing feature.
 card_settings() {
   TOL_ID_COL=""; TOL_AREA_M2=""; TOL_STRUCTURES=""; TOL_MAX_MISSING=""
-  SPLIT_ZOOM=""; LOW_INCLUDE=""
+  SPLIT_ZOOM=""; LOW_INCLUDE=""; ALL_ZOOMS=""
   case "$1" in
     "HUC12 polygons")
       MIN_ZOOM=7; MAX_ZOOM=12; TARGET_BYTES=1048576; TARGET_LABEL="1 MB"
@@ -103,7 +104,11 @@ card_settings() {
     "Structure points")
       MIN_ZOOM=10; MAX_ZOOM=14; TARGET_BYTES=52428800; TARGET_LABEL="50 MB"
       CARD_FLAGS="--drop-rate=1 --no-feature-limit --no-tile-size-limit"
-      SPLIT_ZOOM=12; LOW_INCLUDE="flood_band" ;;
+      SPLIT_ZOOM=12; LOW_INCLUDE="flood_band"; ALL_ZOOMS=1 ;;
+    "Flood points")
+      MIN_ZOOM=7; MAX_ZOOM=9; TARGET_BYTES=1048576; TARGET_LABEL="1 MB"
+      CARD_FLAGS="--drop-rate=1 --no-feature-limit --no-tile-size-limit"
+      ALL_ZOOMS=1 ;;
     "Building outlines")
       MIN_ZOOM=13; MAX_ZOOM=14; TARGET_BYTES=52428800; TARGET_LABEL="50 MB"
       CARD_FLAGS=""
@@ -115,7 +120,7 @@ card_settings() {
       MIN_ZOOM=7; MAX_ZOOM=12; TARGET_BYTES=1048576; TARGET_LABEL="1 MB"
       CARD_FLAGS="--detect-shared-borders --simplify-only-low-zooms --no-tiny-polygon-reduction" ;;
     *)
-      echo "No tippecanoe settings for card section '$1'. Sections: HUC12 polygons, FEMA flood-zone polygons, Gauge points, Structure points, Building outlines, AOI outline, Town polygons." >&2
+      echo "No tippecanoe settings for card section '$1'. Sections: HUC12 polygons, FEMA flood-zone polygons, Gauge points, Structure points, Flood points, Building outlines, AOI outline, Town polygons." >&2
       exit 1 ;;
   esac
 }
@@ -450,8 +455,8 @@ FROM hit GROUP BY fid ORDER BY fid;")
     fi
     [[ -z "$DETAIL" ]] || echo "$DETAIL"
   fi
-  # A split layer drops nothing: every zoom below the max holds every row too
-  if [[ -n "${SPLIT_ZOOM:-}" ]]; then
+  # A layer that drops nothing: every zoom below the max holds every row too
+  if [[ -n "${ALL_ZOOMS:-}" ]]; then
     for ((z = MIN_ZOOM; z < MAX_ZOOM; z++)); do
       ZOOM_FEATURES=$(tippecanoe-decode -Z"$z" -z"$z" "$TMP_OUT" \
         | sed -n 's/^{ "type": "Feature", "id": \([0-9][0-9]*\),.*/\1/p' | sort -u | wc -l | tr -d ' ')

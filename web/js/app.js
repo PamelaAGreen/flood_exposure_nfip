@@ -393,8 +393,7 @@
     const visible = overlaySwitch(overlay.id).checked ? 'visible' : 'none';
     for (const spec of overlay.layers) {
       map.addLayer(
-        Object.assign({}, spec, {
-          source: overlay.source,
+        Object.assign({ source: overlay.source }, spec, {
           layout: Object.assign({}, spec.layout, { visibility: visible }),
         }),
         overlay.belowLabels ? beforeLabels : undefined
@@ -1324,7 +1323,7 @@
     const lat = (header.minLat + header.maxLat) / 2;
     const zoomOf = (id) => C.overlays.find((o) => o.id === id).auto.on;
     layersHelp.set(C.layersHelp.paragraphs.map((text) => text
-      .replace(/\{points_scale\}/g, scaleAt(zoomOf('structures'), lat))
+      .replace(/\{grey_scale\}/g, scaleAt(C.overlays.find((o) => o.id === 'structures').outsideFrom, lat))
       .replace(/\{popup_scale\}/g, scaleAt(C.overlays.find((o) => o.id === 'structures').popupFrom, lat))
       .replace(/\{outlines_scale\}/g, scaleAt(zoomOf('buildings'), lat))));
 
