@@ -297,6 +297,7 @@ layers:
     filter: none
     columns:
       - unit_id
+      - episode_id
       - year
       - start_date
       - end_date
@@ -329,12 +330,85 @@ layers:
     layer: none        # JSON table, no geometry, not tiled
     card: none
 
+  # The river and tide gauges of the timeline (transform 71).
+  - name: flood_gauges
+    source: lake.flood_gauges
+    filter: none
+    columns:
+      - gauge_id
+      - gauge_type
+      - name
+      - unit_id
+      - top_category
+    output:
+      format: json
+      path: web/data/flood_gauges.json
+    layer: none        # JSON table, no geometry, not tiled
+    card: none
+
+  # What each gauge reached around each flood episode (transform 72).
+  - name: gauge_levels
+    source: lake.gauge_episode_levels
+    filter: none
+    columns:
+      - gauge_id
+      - episode_id
+      - category
+      - at_least
+      - {name: max_ft, round: 1}
+    output:
+      format: json
+      path: web/data/gauge_levels.json
+    layer: none        # JSON table, no geometry, not tiled
+    card: none
+
+  # The gauge line of the whole area (transform 73). The map reads a town's
+  # own gauges from gauge_levels, so the town rows are not exported.
+  - name: episode_gauges
+    source: lake.episode_gauge_summary
+    filter: "unit_type = 'aoi'"
+    columns:
+      - episode_id
+      - river_top_category
+      - river_n_at_top
+      - river_n_with_record
+      - river_n_total
+      - river_n_minor_only
+      - tide_top_category
+      - tide_n_at_top
+      - tide_n_with_record
+      - tide_n_total
+      - tide_n_minor_only
+    output:
+      format: json
+      path: web/data/episode_gauges.json
+    layer: none        # JSON table, no geometry, not tiled
+    card: none
+
+  # The gauge figures that the map's "?" and About quote (transform 74).
+  - name: gauge_notes
+    source: lake.gauge_notes
+    filter: none
+    columns:
+      - nos_date
+      - nos_category
+      - nws_category
+      - sparse_place
+      - sparse_readings_from
+    output:
+      format: json
+      path: web/data/gauge_notes.json
+    layer: none        # JSON table, no geometry, not tiled
+    card: none
+
 notes: >
   Row counts at design time: huc12 76, huc12_occupancy 387, flood_zones 7,187,
   gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,549, flood_points
-  27,709, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150, storm_summary 1.
+  27,709, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150, storm_summary 1, flood_gauges 13,
+  gauge_levels 1,690, episode_gauges 130, gauge_notes 1.
   The map uses towns, flood_zones, structures, flood_points, buildings, aoi_outline,
-  unit_not_assigned, unit_timeline, unit_episodes and storm_summary; the
+  unit_not_assigned, unit_timeline, unit_episodes, storm_summary, flood_gauges,
+  gauge_levels, episode_gauges and gauge_notes; the
   huc12, huc12_occupancy and gauges entries stay so a gauge or subbasin map
   can be rebuilt from them, but their files are no longer in web/data/.
   The dollar columns are USACE modeled estimates (val_struct, val_cont), not

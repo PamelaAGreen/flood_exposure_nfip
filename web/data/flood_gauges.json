@@ -1,0 +1,15 @@
+[
+	{"gauge_id":"CENR1","gauge_type":"river","name":"Woonasquatucket at Centerdale","unit_id":"4400751760","top_category":"major"},
+	{"gauge_id":"CRAR1","gauge_type":"river","name":"Pawtuxet River at Cranston","unit_id":"4400719180","top_category":"major"},
+	{"gauge_id":"EPPR1","gauge_type":"river","name":"Ten Mile River at East Providence","unit_id":"4400722960","top_category":"minor"},
+	{"gauge_id":"FDLR1","gauge_type":"river","name":"Branch River at Forestdale","unit_id":"4400752480","top_category":"minor"},
+	{"gauge_id":"HOPR1","gauge_type":"river","name":"Wood River at Hope Valley","unit_id":"4400935380","top_category":"major"},
+	{"gauge_id":"WASR1","gauge_type":"river","name":"South Branch Pawtuxet River at Washington","unit_id":"4400318640","top_category":"major"},
+	{"gauge_id":"WODR1","gauge_type":"river","name":"Pawcatuck above Wood River Junction","unit_id":"4400914500","top_category":"major"},
+	{"gauge_id":"WOOR1","gauge_type":"river","name":"Blackstone River at Woonsocket","unit_id":"4400780780","top_category":"major"},
+	{"gauge_id":"WSTR1","gauge_type":"river","name":"Pawcatuck at Westerly","unit_id":"4400977000","top_category":"major"},
+	{"gauge_id":"8452660","gauge_type":"tide","name":"Newport","unit_id":"4400549960","top_category":"major"},
+	{"gauge_id":"8452944","gauge_type":"tide","name":"Conimicut Light","unit_id":null,"top_category":"major"},
+	{"gauge_id":"8454000","gauge_type":"tide","name":"Providence","unit_id":"4400759000","top_category":"major"},
+	{"gauge_id":"8454049","gauge_type":"tide","name":"Quonset Point","unit_id":"4400951580","top_category":"major"}
+]
