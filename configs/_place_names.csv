@@ -1,0 +1,18 @@
+# Place names mapped to towns/cities BY HAND, for this area of interest
+# (Rhode Island). Read by transform/67_storm_event_units.sql, after town names
+# and before GNIS. place_name is as NCEI writes it (BEGIN_LOCATION or
+# END_LOCATION); unit_name is a town/city in lake.reporting_units.
+# For another area of interest, replace the rows (keep the header line).
+place_name,unit_name,method
+(PVD)TF GREEN ARPT P,Warwick,hand
+BLOCK IS,New Shoreham,hand
+CHARLESTON BEACH,Charlestown,hand
+COVENTRY ARPT,Coventry,hand
+COVENTRY CENTER,Coventry,hand
+CRESCENT PARK,East Providence,hand
+HARBOR JCT,Providence,hand
+NEWPORT STATE ARPT,Middletown,hand
+OAK LAWN,Cranston,hand
+RICE CITY PT,Coventry,hand
+SOUTH PROVIDENCE,Providence,hand
+WESTERLY STATE ARPT,Westerly,hand

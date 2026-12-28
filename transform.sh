@@ -5,8 +5,9 @@
 #
 # A transform is skipped when nothing it depends on has changed since it
 # last ran: no new snapshot, no rewritten file. Its fingerprint is the
-# hash of its SQL file plus the data-file list of every lake table the
-# SQL reads (a rewritten table gets a new data file), recorded in
+# hash of its SQL file, any configs/ file the SQL reads, and the data-file
+# list of every lake table it reads (a rewritten table gets a new data
+# file), recorded in
 # data/catalog/transform_checksums.tsv. It is rebuilt if the fingerprint
 # differs, was never recorded, or its output table is missing.
 #
@@ -33,10 +34,15 @@ ATTACH 'ducklake:${CATALOG}' AS lake (DATA_PATH '${LAKE_DATA}');
 $1" | tail -1
 }
 
-# Fingerprint: the SQL text plus each input table's current data files
+# Fingerprint: the SQL text, the configs/ files it names, and each input
+# table's current data files
 inputs_sum() {
   {
     cat "$1"
+    for C in $(grep -v '^[[:space:]]*--' "$1" | grep -oE "'configs/[A-Za-z0-9_.-]+'" | tr -d "'" | sort -u); do
+      echo "file $C"
+      cat "$C"
+    done
     for T in $2; do
       echo "table $T"
       lake_value "SELECT coalesce(string_agg(data_file || '|' || data_file_size_bytes || '|' || coalesce(delete_file, ''), ';' ORDER BY data_file), 'NO FILES') FROM ducklake_list_files('lake', '$T');"
