@@ -121,6 +121,8 @@ body {
   position: fixed;
   inset: auto;
   width: min(18rem, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);   /* a long text scrolls */
+  overflow-y: auto;
   margin: 0;
   padding: 0.5rem 0.75rem;
   font-size: 0.82rem;
@@ -449,7 +451,7 @@ select {
 .timeline {
   position: relative;      /* holds the screen-reader table inside the strip */
   flex: none;
-  min-height: 140px;       /* grows if the caveat needs another line */
+  min-height: 151px;       /* grows if the caveat needs another line */
   padding: 0.2rem 0.75rem 0;
   background: var(--panel-bg);
   border-top: 1px solid var(--line);
@@ -469,7 +471,7 @@ select {
   cursor: pointer;
 }
 .tl-wrap { position: relative; }
-#tl-chart { height: 99px; cursor: crosshair; }
+#tl-chart { height: 110px; cursor: crosshair; }
 #tl-chart:focus-visible { outline: 3px solid var(--focus); outline-offset: 0; }
 #tl-chart svg { display: block; font-size: 11px; fill: var(--muted); }
 .tl-label { font-weight: 600; fill: var(--ink); }
@@ -486,9 +488,30 @@ select {
 .tl-dot { fill: #b45309; }
 .tl-open { fill: #fff; stroke: #b45309; stroke-width: 1.4; }
 .tl-mark { fill: #dfe8f4; }
+/* flood episodes: inland blue, coastal pink (unlike the teal, orange and the
+   purple of the town shading); hollow is zone-wide, grey is claims only */
+.tl-inland { fill: #1d4ed8; }
+.tl-coastal { fill: #d6409f; }
+.tl-inland.tl-hollow { fill: #fff; stroke: #1d4ed8; stroke-width: 1.5; }
+.tl-coastal.tl-hollow { fill: #fff; stroke: #d6409f; stroke-width: 1.5; }
+.tl-key { fill: var(--muted); }
+.tl-key.tl-hollow { fill: #fff; stroke: var(--muted); stroke-width: 1.5; }
+.tl-noevent { fill: #5b6776; }
+#tl-chart .tl-row { font-size: 8.5px; }
+#tl-chart .tl-norecord { font-style: italic; }
+.tl-episode { margin-top: 0.2rem; }
+.tl-tip .tl-episode-head { font-weight: 600; }
+.tl-episode-detail { color: var(--muted); }
+.tl-tip-note { margin-top: 0.2rem; color: var(--muted); }
+.tl-swatch { display: inline-block; width: 7px; height: 10px; margin-right: 4px; border: 1.5px solid transparent; }
+.tl-inland-here { background: #1d4ed8; }
+.tl-inland-zone { border-color: #1d4ed8; }
+.tl-coastal-here { background: #d6409f; }
+.tl-coastal-zone { border-color: #d6409f; }
+.tl-inland-none, .tl-coastal-none { height: 6px; background: #5b6776; }
 .tl-tip {
   position: absolute;
-  top: 12px;
+  bottom: 4px;             /* grows upwards, over the map */
   z-index: 3;
   padding: 0.3rem 0.55rem;
   font-size: 0.78rem;

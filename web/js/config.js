@@ -180,16 +180,53 @@ const CONFIG = {
     referenceDate: 'the reference date',
     hide: 'Hide',
     show: 'Show',
-    keys: 'Use the left and right arrow keys to read a year.',
-    columns: ['Year', 'Claims', 'Claims paid', 'Policies in force'],
+    keys: 'Use the left and right arrow keys to read a year and its flood episodes.',
+    columns: ['Year', 'Claims', 'Claims paid', 'Policies in force', 'Flood episodes'],
+
+    // Flood episodes: the ticks under the bars (colors in css/style.css) and
+    // their list in the tooltip (transforms 66 to 68)
+    episodesUrl: 'data/unit_episodes.json',
+    eventsFrom: 1996,             // NCEI records these flood types from this year
+    listed: 4,                    // episodes named in the tooltip; the rest are counted
+    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    laneName: { inland: 'inland', coastal: 'coastal' },
+    styleName: { here: 'placed here', zone: 'zone-wide', none: 'claims only' },
+    placement: {
+      points: 'placed by location points',
+      name: 'placed by place name',
+      zone: 'zone-wide',
+      none: 'no event recorded here',
+      area: 'whole area only',
+    },
+    noRecords: 'no event records before 1996',
+    noEpisodes: 'No flood episodes recorded',
+    noClaims: 'no claims matched',
+    underOneClaim: 'under 1 claim',
+    more: '+{n} more',
+    episodesFailed: 'The flood episodes did not load',
     caveat: 'Dollars as paid, not adjusted for inflation · No policy counts before {first_policy_year} · One storm can dominate a year',
     helpLabel: 'About this chart',
     help: [
       '{Unit} figures are estimates: records are located by census tract and split across the {units}. The whole-area figures also include records not placed in a {unit}.',
       'Policy counts are those in force on 31 December of each year, and on the latest date for the last year. The counts for 2010 and 2011 may be low by about 1%.',
       'Claims paid use the left axis and policies in force the right. Both start at zero and change with the selection, so where the line crosses the bars means nothing.',
+      'Ticks under the bars are flood episodes from NOAA Storm Events, inland (blue) and coastal (pink), at their start date. Records of these events start in 1996.',
+      'A solid tick is an event placed in the selected {unit} by its location points or place name. A hollow tick is zone-wide: it covers the whole National Weather Service forecast zone, not one place. A short grey tick means the {unit} has claims in that episode but no event is recorded there.',
+      'Claims are matched to an episode by date only, from 1 day before it to 2 days after, which does not show that it caused them. Claims outside every episode, and episodes without a record, are why some claims in the bars have no tick.',
+      'NOAA’s damage estimates are not shown: {damage_missing_pct}% of the flood records here have none. {damage_zero}Large figures can be county totals attached to one village.',
     ],
     loadFailed: 'The timeline data did not load',
+  },
+
+  // The figures the "?" and About quote about the Storm Events records
+  // (transform 70): {damage_missing_pct}, {name_agree_pct} and
+  // {name_near_agree_pct}, shown as whole numbers, and {damage_zero}
+  stormSummary: {
+    url: 'data/storm_summary.json',
+    // {damage_zero} in the "?" and About: this sentence, or nothing where the
+    // file's damage_zero_from is null
+    zeroFrom: 'Every record from {year} on is zero although claims were paid. ',
+    loadFailed: 'The Storm Events figures did not load',
   },
 
   // Flood bands. suffix: the part of a town column name that names the band,
@@ -521,6 +558,12 @@ const CONFIG = {
         'Source: FEMA, OpenFEMA NFIP Redacted Policies and Redacted Claims (v3), for the area’s state. This product uses the Federal Emergency Management Agency’s OpenFEMA API, but is not endorsed by FEMA. Policies in force are policy terms in effect on a date: effective on or before it, ending after it, and not cancelled by it, counted by the number of policies each term stands for. The latest date shown is {ref_date}, the last month-end the policy file covers (FEMA’s file runs about six weeks behind). The first date is {first_date}, the first year-end with a full year of earlier terms behind it; it may be low by about 1 percent.',
         'Claims are all claims filed with a loss in the years shown, including those that paid nothing. Dollars are as paid, in the year of the claim, not adjusted for inflation, so years are not comparable. “Since” means since {since_year}. Latitude and longitude in the claims file are rounded to 0.1 degree, so claims cannot be placed from them.',
         'Timeline. The chart under the map shows, year by year, claims paid (bars, left axis) and policies in force (line, right axis) for the whole area, or for the {unit} you select. Claims are counted in the year of the loss. Policy counts start at {first_date}; the last point is at {ref_date}, so it may be a part year. The two axes have separate scales, and one storm can dominate a year.',
+      ] },
+      { heading: 'Storm Events', paragraphs: [
+        'Source: NOAA National Centers for Environmental Information, Storm Events Database: Flash Flood, Flood, Coastal Flood, Storm Surge/Tide and Debris Flow records since 1996, grouped into NOAA’s storm episodes. The ticks under the timeline show them, and pointing at a year lists them with the NFIP claims dated from 1 day before to 2 days after. A match by date does not show that the episode caused the claim.',
+        'Placement. A county-based event goes to every {unit} holding one of its location points (or the nearest within 500 m). Without points, it goes to the {unit} its place name means, using {unit} names, USGS GNIS populated places and a short hand list; this is less precise. A zone-based event, inland or coastal, goes to every {unit} with more than 5 percent of its area in the National Weather Service forecast zone. Events that fit no {unit} count for the whole area only.',
+        'Name check. Where a record has both a reported place and location points, the two fall in the same {unit} about {name_agree_pct} percent of the time, and {name_near_agree_pct} percent when the point is within half a mile of the named place. This measures whether the record agrees with itself, not whether it is right.',
+        'Damage. NOAA’s damage estimates are not shown. {damage_missing_pct} percent of the flood records here have none. {damage_zero}Large figures can be county totals attached to one village.',
       ] },
       { heading: 'Not placed in a {unit}', paragraphs: [
         'Some policies and claims have a county but not a census tract that could be split across {units} (older tract codes, or no block group). They are not spread across {units}: they are counted for the county only, and have no shape on the map. Records with no county at all, or in a county outside the area, are in no total (about 1 percent of the claims in Rhode Island).',

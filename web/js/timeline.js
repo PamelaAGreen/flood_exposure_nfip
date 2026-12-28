@@ -1,13 +1,19 @@
 /* The timeline strip: claims paid (bars) and policies in force (line) by year,
-   one chart with dollars on the left axis and policies on the right, in SVG. The rows come from
-   transform 65 as exported; nothing is totalled here. Text and settings are in
-   config.js (timeline); app.js passes in the formatters and the dates. */
+   one chart with dollars on the left axis and policies on the right, in SVG,
+   with a tick under the bars for each flood episode (inland row, coastal row).
+   The rows come from transforms 65 (years) and 68 (episodes) as exported;
+   nothing is totalled here. Text and settings are in config.js (timeline);
+   app.js passes in the formatters and the dates. */
 (function () {
   'use strict';
 
   const SVG = 'http://www.w3.org/2000/svg';
   // Layout of the chart, px
-  const Y = { legend: 10, top: 17, base: 74, events: 83, axis: 95, height: 99 };
+  const Y = { legend: 10, top: 17, base: 74, events: 94, axis: 106, height: 110 };
+  // The two rows of episode ticks, between the baseline and the year labels
+  const ROW = { inland: 75.5, coastal: 85.5, height: 7.5 };
+  // Tick styles, drawn in this order so the firmer ones end up on top
+  const STYLES = ['none', 'zone', 'here'];
   const PAD = { left: 50, right: 46 };
 
   function svg(tag, attributes, text) {
@@ -23,6 +29,14 @@
     return node;
   }
 
+  // The rows an episode belongs in, and the placement in each
+  const lanes = (e) => (e.setting === 'both' ? ['inland', 'coastal'] : [e.setting])
+    .map((lane) => ({ lane, placement: e[lane + '_placement'] }));
+  // 'here': placed by points or name. 'zone': zone-wide, or counted for the
+  // whole area only. 'none': claims but no event recorded here
+  const styleOf = (placement) => (placement === 'points' || placement === 'name' ? 'here'
+    : placement === 'none' ? 'none' : 'zone');
+
   // o: { config, formats, dates: () => ({ refDate, dateText }) }
   function create(o) {
     const T = o.config;
@@ -30,6 +44,7 @@
     const $ = (id) => document.getElementById(id);
     const chart = $('tl-chart'), tip = $('tl-tip');
     let byUnit = null;          // Map: unit_id -> rows in year order
+    let episodes = null;        // Map: unit_id -> Map: year -> episodes
     let shown = null;           // { id, name }
     let rows = [];
     let at = null;              // index of the year pointed at
@@ -44,6 +59,57 @@
       }
       for (const list of byUnit.values()) list.sort((a, b) => a.year - b.year);
     };
+
+    const setEpisodes = (data) => {
+      episodes = new Map();
+      for (const e of data) {
+        if (!episodes.has(e.unit_id)) episodes.set(e.unit_id, new Map());
+        const years = episodes.get(e.unit_id);
+        if (!years.has(e.year)) years.set(e.year, []);
+        years.get(e.year).push(e);
+      }
+      // largest claims first
+      for (const years of episodes.values()) {
+        for (const list of years.values()) {
+          list.sort((a, b) => b.paid - a.paid || b.claims - a.claims || a.start_date.localeCompare(b.start_date));
+        }
+      }
+    };
+    const episodesIn = (year) => (episodes && shown && episodes.get(shown.id) && episodes.get(shown.id).get(year)) || [];
+
+    // '2010-03-29' -> its parts, with no time zone involved
+    const parts = (iso) => {
+      const [y, m, d] = iso.split('-').map(Number);
+      return { y, m, d, month: T.months[m - 1], fraction: (Date.UTC(y, m - 1, d) - Date.UTC(y, 0, 1)) / (Date.UTC(y + 1, 0, 1) - Date.UTC(y, 0, 1)) };
+    };
+    function dates(e) {
+      const a = parts(e.start_date), b = parts(e.end_date);
+      if (e.start_date === e.end_date) return a.d + ' ' + a.month;
+      if (a.y !== b.y) return a.d + ' ' + a.month + ' – ' + b.d + ' ' + b.month + ' ' + b.y;
+      return a.m === b.m ? a.d + '–' + b.d + ' ' + a.month : a.d + ' ' + a.month + ' – ' + b.d + ' ' + b.month;
+    }
+    function placementText(e) {
+      const words = lanes(e).map((l) => ({ lane: l.lane, text: T.placement[l.placement || 'area'] }));
+      if (words.every((w) => w.text === words[0].text)) return words[0].text;
+      return words.map((w) => T.laneName[w.lane] + ': ' + w.text).join('; ');
+    }
+    function claimsText(e) {
+      if (!(e.claims > 0)) return T.noClaims;
+      const count = e.claims < 0.5 ? T.underOneClaim : F.n(Math.round(e.claims), 'claim', 'claims');
+      return count + ', ' + F.usd(e.paid);
+    }
+    // One episode as text: [date and type, placement and claims]
+    const episodeLines = (e) => [dates(e) + ' · ' + e.event_types.join(', '), placementText(e) + ' · ' + claimsText(e)];
+
+    // What the tooltip says about a year's episodes: { note } or { list, more }
+    function yearEpisodes(year) {
+      if (!episodes) return { note: null };
+      if (year < T.eventsFrom) return { note: T.noRecords };
+      const all = episodesIn(year);
+      if (!all.length) return { note: T.noEpisodes };
+      const list = all.slice(0, T.listed);
+      return { list, more: all.length - list.length };
+    }
 
     const hasPolicies = (r) => r.policies !== null && r.policies !== undefined;
     // The reference year's policy count is dated, and is a part year unless the
@@ -89,17 +155,39 @@
       add('text', { class: 'tl-label tl-paid', x: 14, y: Y.legend }, T.paidLabel);
       const named = add('text', { class: 'tl-label tl-pol', x: width - 2, y: Y.legend, 'text-anchor': 'end' }, T.policiesLabel);
 
-      mark = add('rect', { class: 'tl-mark', y: Y.top, width: slot, height: Y.base - Y.top, visibility: 'hidden' });
+      mark = add('rect', { class: 'tl-mark', y: Y.top, width: slot, height: Y.events - Y.top, visibility: 'hidden' });
       add('line', { class: 'tl-base', x1: PAD.left, x2: right, y1: Y.base, y2: Y.base });
+
+      // flood episodes: a tick at each one's start date within its year
+      if (episodes) {
+        const ticks = [];
+        rows.forEach((r, i) => {
+          for (const e of episodesIn(r.year)) {
+            const at = x(i) + parts(e.start_date).fraction * slot;
+            for (const l of lanes(e)) ticks.push({ at, lane: l.lane, style: styleOf(l.placement) });
+          }
+        });
+        ticks.sort((a, b) => STYLES.indexOf(a.style) - STYLES.indexOf(b.style));
+        for (const t of ticks) tick(add, t.at, ROW[t.lane], t.style, 'tl-' + t.lane);
+        for (const lane of ['inland', 'coastal']) {
+          add('text', { class: 'tl-row tl-' + lane + '-name', x: PAD.left - 4, y: ROW[lane] + ROW.height - 1, 'text-anchor': 'end' }, T.laneName[lane]);
+        }
+        const k = rows.findIndex((r) => r.year === T.eventsFrom);
+        if (k > 0) {
+          const note = add('text', { class: 'tl-row tl-norecord', x: (PAD.left + x(k)) / 2, y: Y.base + 13, 'text-anchor': 'middle' }, T.noRecords);
+          chart.appendChild(root);
+          if (note.getComputedTextLength() > k * slot - 4) note.remove();
+        }
+      }
 
       // left axis, dollars; right axis, policies. Both from zero.
       add('line', { class: 'tl-axis-paid', x1: PAD.left, x2: PAD.left, y1: Y.top, y2: Y.base });
       add('text', { class: 'tl-scale tl-paid', x: PAD.left - 4, y: Y.top + 8, 'text-anchor': 'end' }, F.usd(paidMax));
-      add('text', { class: 'tl-scale tl-paid', x: PAD.left - 4, y: Y.base, 'text-anchor': 'end' }, '$0');
+      add('text', { class: 'tl-scale tl-paid', x: PAD.left - 4, y: Y.base - 2, 'text-anchor': 'end' }, '$0');
       if (counted.length) {
         add('line', { class: 'tl-axis-pol', x1: right, x2: right, y1: Y.top, y2: Y.base });
         add('text', { class: 'tl-scale tl-pol', x: right + 4, y: Y.top + 8 }, F.int(policyMax));
-        add('text', { class: 'tl-scale tl-pol', x: right + 4, y: Y.base }, '0');
+        add('text', { class: 'tl-scale tl-pol', x: right + 4, y: Y.base - 2 }, '0');
       }
 
       // claims paid: bars
@@ -127,11 +215,10 @@
       }
 
       // the year axis: every tenth year and the last year.
-      // The band between the baseline and the labels is kept free for event
-      // markers, placed at mid(i) from Y.base down to Y.events.
+      // Its tick marks sit under the band of episode ticks.
       const tens = rows.map((r, i) => i).filter((i) => i > 0 && i < rows.length - 1 && rows[i].year % T.yearStep === 0);
       const year = (i, tx, anchor) => {
-        add('line', { class: 'tl-base', x1: mid(i), x2: mid(i), y1: Y.base, y2: Y.base + 3 });
+        add('line', { class: 'tl-base', x1: mid(i), x2: mid(i), y1: Y.events, y2: Y.events + 3 });
         add('text', { class: 'tl-year', x: tx, y: Y.axis, 'text-anchor': anchor }, String(rows[i].year));
       };
       for (const i of tens) year(i, mid(i), 'middle');
@@ -144,7 +231,36 @@
       const from = width - 2 - named.getComputedTextLength() - 22;
       add('line', { class: 'tl-line', x1: from, x2: from + 18, y1: Y.legend - 4, y2: Y.legend - 4 });
       add('circle', { class: 'tl-dot', cx: from + 9, cy: Y.legend - 4, r: 2.2 });
+      if (episodes) styleKey(add, from);
       if (at !== null) point(at);
+    }
+
+    // One tick: solid (placed here), hollow (zone-wide) or short grey (claims,
+    // no recorded event)
+    function tick(add, at, top, style, lane) {
+      if (style === 'here') add('rect', { class: lane, x: at - 2, y: top, width: 4, height: ROW.height });
+      else if (style === 'zone') add('rect', { class: lane + ' tl-hollow', x: at - 2.25, y: top + 0.75, width: 4.5, height: ROW.height - 1.5 });
+      else add('rect', { class: 'tl-noevent', x: at - 2, y: top + 1.75, width: 4, height: ROW.height - 3.5 });
+    }
+
+    // What the three tick styles mean, between the two legend entries of the
+    // top line; left out where there is no room
+    function styleKey(add, end) {
+      const paid = chart.querySelector('.tl-label.tl-paid');
+      const start = paid.getBBox().x + paid.getComputedTextLength() + 16;
+      const items = STYLES.slice().reverse().map((style) => {
+        const g = add('g', {});
+        const inG = (tag, attributes, text) => g.appendChild(svg(tag, attributes, text));
+        tick(inG, 2.5, Y.legend - 8, style, 'tl-key');
+        return { g, width: 7 + inG('text', { class: 'tl-row', x: 7, y: Y.legend - 1 }, T.styleName[style]).getComputedTextLength() };
+      });
+      const width = items.reduce((sum, item) => sum + item.width + 10, -10);
+      if (width > end - 12 - start) { for (const item of items) item.g.remove(); return; }
+      let left = start + (end - start - width) / 2;
+      for (const item of items) {
+        item.g.setAttribute('transform', 'translate(' + left + ' 0)');
+        left += item.width + 10;
+      }
     }
 
     // Highlight one year and say what it holds
@@ -156,6 +272,25 @@
       mark.setAttribute('visibility', 'visible');
       const text = lines(rows[at]);
       tip.replaceChildren(...text.map((t) => html('p', null, t)));
+      const found = yearEpisodes(rows[at].year);
+      if (found.note) {
+        tip.appendChild(html('p', 'tl-tip-note', found.note));
+        text.push(found.note);
+      }
+      for (const e of found.list || []) {
+        const [head, detail] = episodeLines(e);
+        const item = tip.appendChild(html('div', 'tl-episode'));
+        const first = item.appendChild(html('p', 'tl-episode-head'));
+        for (const l of lanes(e)) first.appendChild(html('span', 'tl-swatch tl-' + l.lane + '-' + styleOf(l.placement)));
+        first.appendChild(document.createTextNode(head));
+        item.appendChild(html('p', 'tl-episode-detail', detail));
+        text.push(head, detail);
+      }
+      if (found.more > 0) {
+        const more = T.more.replace('{n}', F.int(found.more));
+        tip.appendChild(html('p', 'tl-tip-note', more));
+        text.push(more);
+      }
       tip.hidden = false;
       const right = x + slot + 8;
       tip.style.left = (right + tip.offsetWidth <= chart.clientWidth ? right : Math.max(0, x - 8 - tip.offsetWidth)) + 'px';
@@ -179,7 +314,8 @@
         const row = body.appendChild(html('tr'));
         const year = String(r.year) + (ref.partYear && r.year === ref.year ? ' (' + T.partYear + ')' : '');
         row.appendChild(Object.assign(html('th', null, year), { scope: 'row' }));
-        for (const value of [F.int(r.claims), F.usd(r.paid), hasPolicies(r) ? F.int(r.policies) : T.notAvailable]) {
+        const flood = !episodes || r.year < T.eventsFrom ? T.notAvailable : F.int(episodesIn(r.year).length);
+        for (const value of [F.int(r.claims), F.usd(r.paid), hasPolicies(r) ? F.int(r.policies) : T.notAvailable, flood]) {
           row.appendChild(html('td', null, value));
         }
       }
@@ -234,6 +370,7 @@
 
     return {
       setRows(data) { setRows(data); render(); },
+      setEpisodes(data) { setEpisodes(data); render(); },
       show(id, name) {
         if (!shown || shown.id !== id) unpoint();
         shown = { id, name };

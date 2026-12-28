@@ -300,6 +300,7 @@ layers:
       - year
       - start_date
       - end_date
+      - setting
       - event_types
       - inland_placement
       - coastal_placement
@@ -311,12 +312,28 @@ layers:
     layer: none        # JSON table, no geometry, not tiled
     card: none
 
+  # The figures about the Storm Events records that the map's "?" and About
+  # quote (transform/70_storm_summary.sql computes them).
+  - name: storm_summary
+    source: lake.storm_summary
+    filter: none
+    columns:
+      - {name: damage_missing_pct, round: 1}
+      - damage_zero_from
+      - {name: name_agree_pct, round: 1}
+      - {name: name_near_agree_pct, round: 1}
+    output:
+      format: json
+      path: web/data/storm_summary.json
+    layer: none        # JSON table, no geometry, not tiled
+    card: none
+
 notes: >
   Row counts at design time: huc12 76, huc12_occupancy 387, flood_zones 7,187,
   gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,549, flood_points
-  27,709, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150.
+  27,709, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150, storm_summary 1.
   The map uses towns, flood_zones, structures, flood_points, buildings, aoi_outline,
-  unit_not_assigned, unit_timeline and unit_episodes; the
+  unit_not_assigned, unit_timeline, unit_episodes and storm_summary; the
   huc12, huc12_occupancy and gauges entries stay so a gauge or subbasin map
   can be rebuilt from them, but their files are no longer in web/data/.
   The dollar columns are USACE modeled estimates (val_struct, val_cont), not

@@ -78,3 +78,19 @@ Date: 2026-11-05
 3. Large releases at 10x → "The disk goes first." "A night with a big change, such as a new Overture release at 10x, could run for hours."
 4. Overlapping runs → "My protection is a habit: no manual rebuilds near 2 AM, and close the UI before going to bed. As the only user, I accept that."
 5. Provenance after 30 days → "After 30 days I can't reproduce the inputs: the snapshots have expired, and FEMA replaces old files at the source, so the old vintage can't be downloaded again. [...] That's a real gap for a model. When the model exists, its inputs need to be saved with it, not left to the 30-day window. For now I accept the risk."
+
+## Flood episodes on the timeline
+
+Date: 2026-12-28
+State: current (configs 21 to 24, transforms 66 to 70). Reasons as recorded in the config notes and transform headers.
+
+- Sources → NCEI Storm Events details and locations run nightly (a year is downloaded again only when its file changes); NWS forecast zones and USGS GNIS populated places are added by hand. The gate now covers seventeen silver tables.
+- Events → Flash Flood, Flood and Debris Flow are inland; Coastal Flood and Storm Surge/Tide are coastal; from 1996, grouped into NCEI's episodes.
+- Placement → location points where there are any, else the place name (less precise), and for zone-based events every town with more than 5% of its area in the zone. GNIS is used only to map place names to towns/cities; its coordinates are never used as an event's location.
+- Claims → matched by date of loss, 1 day before to 2 days after: a wider window puts far more claims between two episodes. A match does not show cause.
+- Claims with no recorded event → kept as their own town rows and marked, so the timeline does not hide them.
+- Damage → NCEI's estimates are kept in the lake and not shown: mostly missing or zero, all zero from 2023, and some are county totals on one village.
+- Figures in the map's text → the damage-missing share, the year from which damage is all zero and the name-check rates come from transform 70, so they follow the data.
+- Limits → today's forecast zones only; the hand list of place names is Rhode Island's, and two damage statements in the map's text were seen in its records.
+- Where it is written down → [`10_web_map/README.md`](../10_web_map/README.md), "Flood episodes on the timeline".
+

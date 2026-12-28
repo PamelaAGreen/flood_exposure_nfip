@@ -11,6 +11,7 @@
   const state = { band: C.defaultBand, metric: C.defaultMetric, tab: 0, detail: false };
   let map = null;
   let towns = null;            // Map: unit_id -> attributes, read once from the zoom-7 tiles
+  let stormSummary = null;     // the Storm Events figures (null until loaded)
   let notAssigned = null;      // the not-assigned file, summed (null until loaded)
   let notAssignedFailed = false;
   let current = null;          // the last computed classes, used by the legend and the ranked list
@@ -70,11 +71,20 @@
   // {ref_date}, {first_date}, {since_year} and {since} in config texts: the
   // dates come from the not-assigned file, so until it has loaded (or if it
   // fails) a plain phrase stands in for each. {unit}, {units}, {Unit} and
-  // {Units} are the noun for one reporting unit (CONFIG.unit).
+  // {Units} are the noun for one reporting unit (CONFIG.unit). The Storm Events
+  // percentages come from their summary file; a dash stands in until it has
+  // loaded, or where there is nothing to compare.
   const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
   function tokens() {
     const na = notAssigned;
+    const percent = (key) => (stormSummary && stormSummary[key] !== null && stormSummary[key] !== undefined
+      ? String(Math.round(stormSummary[key])) : '–');
     return {
+      damage_missing_pct: percent('damage_missing_pct'),
+      damage_zero: stormSummary && stormSummary.damage_zero_from
+        ? C.stormSummary.zeroFrom.replace('{year}', String(stormSummary.damage_zero_from)) : '',
+      name_agree_pct: percent('name_agree_pct'),
+      name_near_agree_pct: percent('name_near_agree_pct'),
       ref_date: na && na.refDate ? dateText(na.refDate) : 'the reference date',
       first_date: na && na.firstDate ? dateText(na.firstDate) : 'the first date',
       since_year: na && na.sinceYear ? String(na.sinceYear) : 'the first year',
@@ -85,7 +95,7 @@
   }
   const fill = (text) => {
     const t = tokens();
-    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units)\}/g, (_, k) => t[k]);
+    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|name_agree_pct|name_near_agree_pct)\}/g, (_, k) => t[k]);
   };
 
   const bandById = (id) => C.bands.find((b) => b.id === id);
@@ -374,6 +384,7 @@
     host.replaceChildren(btn, pop);
     return { set: (paragraphs) => pop.replaceChildren(...paragraphs.map((text) => el('p', null, fill(text)))) };
   }
+  let timelineHelp = null;
   let bandHelp = null, rankingHelp = null, notAssignedHelp = null, layersHelp = null;
 
   // The map scale at a zoom level and latitude, as "1:n" to two digits:
@@ -583,7 +594,8 @@
       formats: FORMATS,
       dates: () => ({ refDate: notAssigned && notAssigned.refDate, dateText }),
     });
-    makeHelp($('tl-help'), C.timeline.helpLabel).set(C.timeline.help);
+    timelineHelp = makeHelp($('tl-help'), C.timeline.helpLabel);
+    timelineHelp.set(C.timeline.help);
     window.matchMedia(P.phoneMedia).addEventListener('change', () => { if (towns) placeTimeline(); });
     placeTimeline();
 
@@ -1364,6 +1376,13 @@
       redraw();
     });
 
+    // The Storm Events figures: the texts that quote them are drawn again
+    fetchJson(C.stormSummary.url).then((rows) => {
+      stormSummary = rows[0];
+      renderAbout();
+      timelineHelp.set(C.timeline.help);
+    }).catch((err) => showError(C.stormSummary.loadFailed + ': ' + err.message, err));
+
     const townsReady = loadTowns(files[C.choropleth.source], C.sources[C.choropleth.source].layer);
     const nameReady = loadAoiName(files.aoi_outline, C.sources.aoi_outline.layer);
     await new Promise((resolve) => map.on('load', resolve));
@@ -1382,6 +1401,9 @@
     fetchJson(C.timeline.url).then((rows) => timeline.setRows(rows)).catch((err) => {
       showError(C.timeline.loadFailed + ': ' + err.message, err);
       $('tl-caveat').textContent = C.timeline.loadFailed + '.';
+    });
+    fetchJson(C.timeline.episodesUrl).then((rows) => timeline.setEpisodes(rows)).catch((err) => {
+      showError(C.timeline.episodesFailed + ': ' + err.message, err);
     });
 
     // Handles for testing

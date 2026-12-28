@@ -32,8 +32,11 @@ the transforms and the spatial joins. Step 10 adds the web map.
 **The gold tables:** `structures_master`, `huc12_summary` and
 `huc12_occupancy` (steps 07 and 08), then `buildings` and `aoi_outline`
 (step 10), and the town tables `unit_flood_exposure`, `unit_nfip_claims`,
-`unit_nfip_policies` and `unit_flood_summary` (transforms 59 to 64), all built by
-the nightly transforms. The map reads `unit_flood_summary`.
+`unit_nfip_policies` and `unit_flood_summary` (transforms 59 to 64),
+`unit_timeline` (65), and the flood episode tables `storm_flood_events`,
+`storm_event_units`, `unit_episodes`, `storm_name_check` and `storm_summary` (66 to 70), all built
+by the nightly transforms. The map reads `unit_flood_summary`, `unit_timeline`
+and `unit_episodes`.
 
 The results are screening-level estimates from public data, not a risk
 assessment; see "Limits of the data" in
@@ -75,7 +78,7 @@ prompts, in order). Start there for the details.
 | **06 Architecture** | Draws the system as it runs today and defends every box: a diagram, a decision log and named risks. No code | [`06_architecture/`](06_architecture/) | none | `06-draw-the-architecture`, `06-defend-the-architecture` |
 | **07 Idempotency and transforms** | Proves the nightly run is safe to rerun, then builds derived lake tables from numbered SQL files, each with a grain check | [`07_idempotency_determinism/`](07_idempotency_determinism/) | `transform.sh` | `07-make-it-idempotent`, `07-add-a-transform`, `07-dev-sandbox` |
 | **08 Spatial joins** | Joins the structures to HUC12 watersheds and FEMA flood bands (SFHA, 0.2%, outside), summarizes each watershed with its gauges, and benchmarks the join in DuckDB and SedonaDB | [`08_spatial_joins/`](08_spatial_joins/) | `transform.sh` | `08-the-big-join`, `08-benchmark-an-engine`, `07-add-a-transform`, `07-dev-sandbox` |
-| **10 Web map** | Exports the gold tables as PMTiles and JSON and publishes a static MapLibre map with GitHub Pages: towns colored by flood exposure, flood insurance policies and claims, flood zones, one polygon per building, an outline of the area, and four basemaps | [`10_web_map/`](10_web_map/) | `scripts/10_export_web.sh` | `10-export-web-layers`, `07-add-a-transform`, `07-dev-sandbox` |
+| **10 Web map** | Exports the gold tables as PMTiles and JSON and publishes a static MapLibre map with GitHub Pages: towns colored by flood exposure, flood insurance policies and claims, a timeline with NOAA flood episodes, flood zones, one polygon per building, an outline of the area, and four basemaps | [`10_web_map/`](10_web_map/) | `scripts/10_export_web.sh` | `10-export-web-layers`, `07-add-a-transform`, `07-dev-sandbox` |
 
 **Architecture:** how the pieces fit together is in [`docs/architecture.mmd`](docs/architecture.mmd) (Mermaid diagram), with the reasons and named risks in [`docs/architecture-decisions.md`](docs/architecture-decisions.md).
 
@@ -246,6 +249,12 @@ set there with the CRS settings (`silver_crs: EPSG:4326` for storage,
 | `14` | MRLC land cover (raster) | not run |
 | `16` | USA Structures building outlines (FEMA and Oak Ridge National Laboratory), by hand | `silver_usa_structures` |
 | `17` | Census cartographic boundary counties (clipped to the shoreline), by hand | `silver_census_cb_counties` |
+| `19` | FEMA OpenFEMA NFIP redacted flood insurance claims, the AOI's state | `silver_nfip_claims` |
+| `20` | FEMA OpenFEMA NFIP redacted flood insurance policies, the AOI's state | `silver_nfip_policies` |
+| `21` | NOAA NCEI Storm Events, event records from 1996 | `silver_storm_events_details` |
+| `22` | NOAA NCEI Storm Events, location points | `silver_storm_events_locations` |
+| `23` | National Weather Service public forecast zones, by hand | `silver_nws_forecast_zones` |
+| `24` | USGS GNIS populated places (place-name mapping only), by hand | `silver_gnis_places` |
 
 ## Choosing an AOI
 

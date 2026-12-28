@@ -82,23 +82,29 @@ Used by this step (elsewhere in the repo):
 - `scripts/serve_web.py`: a local server that honors Range requests, because
   `python3 -m http.server` does not.
 - `.github/workflows/pages.yml`: publishes `web/` with GitHub Pages.
+- `configs/21` to `24`, `scripts/storm_events.py`,
+  `configs/_place_names.csv` and `transform/66` to `70`: the flood episodes
+  on the timeline (see "Flood episodes" below).
 
 ## The web layers
 
-Six files in `web/data/`, 49,700,309 bytes (47.40 MB) in all. 1 MB is 1,048,576 bytes.
+Ten files in `web/data/`, 58,014,513 bytes (55.33 MB) in all. 1 MB is 1,048,576 bytes.
 "Features" is what I counted by decoding the file's tiles at the maximum zoom
 or, for the JSON, the rows; the lake row counts are in the checks the script
 prints.
 
 | Layer | Source table | Columns | Features | Zoom | Size |
 |---|---|---:|---:|---|---:|
-| `towns` | `lake.unit_flood_summary`, `unit_type = 'county_subdivision'` | 43 | 39 | 7–12 | 0.21 MB |
+| `towns` | `lake.unit_flood_summary`, `unit_type = 'county_subdivision'` | 43 | 39 | 7–12 | 0.26 MB |
 | `unit_not_assigned` (JSON) | `lake.unit_flood_summary`, `unit_type = 'county_unassigned'` | 11 | 5 | none | 0.001 MB |
 | `flood_zones` | `lake.silver_fema_nfhl`, filtered to the SFHA and 0.2% polygons | 3 | 7,185 (+2 allowed misses) | 8–14 | 6.99 MB |
 | `structures` | `lake.structures_master`, `in_aoi AND NOT is_phantom` | 10 | 360,549 | 10–14 | 27.02 MB |
 | `flood_points` | `lake.structures_master`, the same rows in the 100-year or additional-risk band | 1 | 27,709 | 7–9 | 0.36 MB |
 | `buildings` | `lake.buildings` | 12 | 397,288 | 13–14 | 20.24 MB |
 | `aoi_outline` | `lake.aoi_outline` | 1 | 1 | 6–14 | 0.08 MB |
+| `unit_timeline` (JSON) | `lake.unit_timeline` | 5 | 1,960 | none | 0.14 MB |
+| `unit_episodes` (JSON) | `lake.unit_episodes` | 10 | 1,150 | none | 0.23 MB |
+| `storm_summary` (JSON) | `lake.storm_summary` | 4 | 1 | none | 0.0001 MB |
 
 Notes on the table:
 
@@ -108,7 +114,7 @@ Notes on the table:
   browser. A value that is NULL in the lake (for example the policy ratio of a
   town with under 50 buildings in the 100-year zone) is left out of the tile,
   and the map draws that town hatched.
-- `unit_not_assigned` is the one JSON file: the policies and claims that have a
+- `unit_not_assigned` (JSON): the policies and claims that have a
   county but could not be placed in a town (one row per county, no shape). The
   map prints their totals under the ranked list and in About, and takes the
   policy and claims dates from it.
@@ -133,6 +139,85 @@ Notes on the table:
   are never exported.
 - For tiled layers, integers, decimals and rounded values are cast to DOUBLE;
   the JSON keeps integers.
+
+## Flood episodes on the timeline
+
+Under the bars of the timeline, one tick for each NOAA Storm Events flood
+episode: an inland row (Flash Flood, Flood, Debris Flow) and a coastal row
+(Coastal Flood, Storm Surge/Tide), each tick at its start date. Solid: an event
+placed in the selected town by its location points or place name. Hollow:
+zone-wide. Small grey: the town has claims in the episode but no event is
+recorded there. Pointing at a year lists its episodes, largest claims first.
+
+### Sources
+
+| Config | Source | How it runs | Rhode Island |
+|---|---|---|---|
+| `21_storm_events_details` | NCEI Storm Events, event records | nightly, `scripts/storm_events.py` | 2,412 rows of all event types since 1996 |
+| `22_storm_events_locations` | NCEI Storm Events, location points | nightly, the same script | 2,286 rows, 1,452 with coordinates |
+| `23_nws_forecast_zones` | NWS public forecast zones (16 April 2026) | by hand | 8 zones |
+| `24_gnis_places` | USGS GNIS populated places | by hand | 410 places |
+
+The script downloads a year again only when NCEI's file name for it changes (or,
+for the points, when that year's events change). Each silver table has a
+contract.
+
+### Transforms
+
+| Table | What it is | Rhode Island |
+|---|---|---|
+| `lake.storm_flood_events` (66) | the flood events of the area, typed; damage parsed but not exported | 344 events, 130 episodes |
+| `lake.storm_event_units` (67) | event by town: 229 events placed by points, 34 by place name, 79 by zone, 2 in no town | 874 rows |
+| `lake.unit_episodes` (68) | town or whole area by episode, with its NFIP claims | 1,150 rows |
+| `lake.storm_name_check` (69) | does the named place lie in the same town as the begin point? | 229 events |
+| `lake.storm_summary` (70) | the figures the map's text quotes: damage missing, the year from which it is all zero, name agreement | 1 row |
+
+### Claims
+
+A claim matches an episode when its date of loss is from 1 day before the
+episode to 2 days after; in two windows it goes to the nearer episode, then to
+the one with more events. **4,143 claims, $119.2 million**; 319 fall in two
+windows and each is counted once. 577 of the 4,720 claims since 1996 ($4.5
+million) match no episode. A match is by date only: it does not show that the
+episode caused the claim.
+
+Of the matched claims, 4,098 are in town rows (split by tract, as elsewhere) and
+45 can be placed in no town. In 1,291 of the 4,098 ($31.0 million) the town has
+no event recorded in that episode. Sandy is the example: Warwick has 32 claims
+($687,169) and no event record.
+
+### Name check
+
+178 of 216 comparable events agree (82.4%): 85.4% for names that are town names,
+75.5% through GNIS, 96.6% through the hand list. By NCEI's distance from the
+named place: 89.0% up to half a mile, 80.6% up to 1 mile, 81.2% up to 2, 37.5%
+beyond (8 events). `KENT`, `WATERMAN FOUR CORNER` and `LAKE SHRS` do not map
+(10 events). It measures whether a record agrees with itself, not whether it is
+right.
+
+### Decisions and limits
+
+- **Damage estimates are not shown.** 63% of the flood records have none (215 of
+  344: 49 empty, 166 zero), every record from 2023 on is zero although claims
+  were paid, and large figures can be county totals attached to one village.
+- **Zone events are zone-wide,** inland and coastal alike: every town with more
+  than 5% of its area in the zone (measured in EPSG:5070).
+- **GNIS turns a name into a town and nothing more.** Its coordinates are never
+  an event's location. A village on a town line maps to the town its point falls
+  in.
+- **Today's zones only.** Zone numbers change. An event in a zone that no longer
+  exists counts for the whole area when the area is a whole state, and is
+  dropped (and counted) when it is part of one. No Rhode Island event is
+  affected.
+- **The hand list belongs to one area.** `configs/_place_names.csv` must be
+  replaced for another area; the run stops if it names a town outside it.
+- **The figures in the text follow the data** (63%, 82%, 89% and "zero from
+  2023 on" in Rhode Island, from `lake.storm_summary`); the last sentence is
+  left out where there is no such year. Two statements are typed and were seen
+  in Rhode Island's records: that claims were paid in those years, and that
+  large figures can be county totals on one village.
+- Tested in headless Chrome at 1280×650 and at 390×800; not on a real phone or
+  in other browsers.
 
 ## The gold tables added in this step
 
