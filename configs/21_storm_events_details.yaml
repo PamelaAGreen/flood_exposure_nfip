@@ -1,0 +1,49 @@
+name: storm_events_details
+description: NOAA NCEI Storm Events details (one row per event, every event type and column) for the AOI's state, from first_year on; a table, no geometry.
+
+tool: python
+
+source:
+  index_url: https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/
+  file_pattern: "StormEvents_details-ftp_v1.0_d{year}_c{created}.csv.gz"
+  script: scripts/storm_events.py
+
+filter:
+  bbox: none
+  first_year: 1996
+  where: "TRY_CAST(STATE_FIPS AS INTEGER) = {state_fips}"   # {state_fips} from configs/_aoi.yaml; as numbers (the files write 6, not 06); some rows have it empty
+
+output:
+  dir: data/bronze
+  file: bronze_storm_events_details.parquet
+  format: parquet   # a table, no geometry
+
+crs:
+  storage: none
+  native: none
+
+notes: >
+  Run by hand for now (not in the nightly lists):
+  scripts/01_ingest_bronze.sh storm_events_details
+  Source: NCEI Storm Events bulk files, one gzipped CSV per year, national.
+  The file name ends in the date NCEI made it (c{created}); the directory can
+  hold several versions of a year, and the newest is used.
+  Refresh: the file chosen for each year, and its row count, are recorded in
+  data/bronze/bronze_storm_events_details.source_files. Only years whose file
+  name changed are downloaded; the other years are carried over from the
+  current bronze file by their YEAR column. No change: nothing is downloaded.
+  A different filter.where (another AOI) downloads every year again, as does
+  deleting the .source_files record.
+  Years: every year from first_year to the newest one listed must be there,
+  and the newest may be no older than last year (a new year's file appears
+  some months in).
+  Landed raw: every event type and column, all as text, empty fields as empty
+  strings. Nothing is cleaned or renamed. Event types are chosen in
+  transform/.
+  Read with Python's csv module: DuckDB's strict reader fails on stray quotes
+  inside narratives (the 1997 file). A row with the wrong number of fields, a
+  byte that is not UTF-8, a repeated EVENT_ID or a CZ_TYPE other than C or Z
+  fails the run and leaves bronze as it was.
+  Damage fields are kept here but are not shown on the map: many flood records
+  have none, recent ones are zero although NFIP claims were paid, and large
+  figures can be county totals attached to one village.
