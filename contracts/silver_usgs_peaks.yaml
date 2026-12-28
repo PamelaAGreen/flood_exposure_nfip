@@ -1,0 +1,28 @@
+# Contract for one table. Every line here is a promise the gate tests
+# nightly. If a promise stops being true on purpose, change it HERE.
+
+table: silver_usgs_peaks
+description: USGS annual peaks for the NWS gauges' USGS sites, one row per peak record - flow (parameter_code 00060, ft^3/s) or gage height (00065, ft) of a water year; value cast to DOUBLE and time to DATE, no geometry column.
+
+schema:                 # from DESCRIBE; only what downstream depends on
+  required_columns:
+    - {name: id, type: VARCHAR}                      # one per record (the ingest script fails on a repeat)
+    - {name: monitoring_location_id, type: VARCHAR}  # USGS-<site number>
+    - {name: parameter_code, type: VARCHAR}
+    - {name: value, type: DOUBLE}
+    - {name: unit_of_measure, type: VARCHAR}
+    - {name: time, type: DATE}                        # a full date even when day is unknown
+    - {name: month, type: BIGINT}                     # null when unknown
+    - {name: day, type: BIGINT}                       # null when unknown
+    - {name: water_year, type: BIGINT}
+    - {name: qualifier, type: VARCHAR}                # JSON list, or null
+
+# no geometry: section, the site point is JSON text in the geometry column
+
+freshness:
+  max_age_hours: 17520  # 730 days; not in the nightly run, so the file changes only when landed by hand (scripts/01_ingest_bronze.sh usgs_peaks, then scripts/02_optimize_silver.sh --force usgs_peaks)
+
+volume:
+  min_rows: 2385        # about 90% of today's 2,651 rows, the "something upstream broke" floor
+
+on_violation: halt      # quarantine | halt — both stop the run; no rows to quarantine in a table
