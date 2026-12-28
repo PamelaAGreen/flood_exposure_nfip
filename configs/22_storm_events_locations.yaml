@@ -1,0 +1,56 @@
+name: storm_events_locations
+description: NOAA NCEI Storm Events location points (one row per location point of an event, every column) for the events landed by config 21; a table, no geometry until silver.
+
+tool: python
+
+source:
+  index_url: https://www.ncei.noaa.gov/pub/data/swdi/stormevents/csvfiles/
+  file_pattern: "StormEvents_locations-ftp_v1.0_d{year}_c{created}.csv.gz"
+  script: scripts/storm_events.py
+
+filter:
+  bbox: none
+  first_year: 1996
+  # the locations files have no state field: keep the rows of the events in config 21
+  ids_from: data/bronze/bronze_storm_events_details.parquet
+  id_column: EVENT_ID
+  ids_year_column: YEAR
+
+check:
+  year_column: YEARMONTH        # its first four characters are the year of the file
+  unique_key: [EVENT_ID, LOCATION_INDEX]
+
+output:
+  dir: data/bronze
+  file: bronze_storm_events_locations.parquet
+  format: parquet   # a table, no geometry
+
+crs:
+  storage: none
+  native: EPSG:4326   # latitude/longitude columns; NCEI states no datum
+
+silver:
+  cast: "EVENT_ID:BIGINT,EPISODE_ID:BIGINT,LOCATION_INDEX:INTEGER,LATITUDE:DOUBLE,LONGITUDE:DOUBLE"
+  point_from: "LONGITUDE,LATITUDE"   # geometry is built from these; rows without coordinates stay in bronze only
+
+notes: >
+  Run by hand for now (not in the nightly lists), after config 21:
+  scripts/01_ingest_bronze.sh storm_events_locations
+  It fails if config 21 has not landed.
+  A row is one location point of an event: an event can have several
+  (LOCATION_INDEX), and EVENT_ID with LOCATION_INDEX is unique. Every column
+  is landed raw, as text.
+  Points come from a range and direction from a named place, or from typed
+  coordinates, and their precision varies: most have 4 or 2 decimal places,
+  some 1, 3 or 5. BEGIN_LOCATION in the details is that reference place, not
+  the flooded spot.
+  Many rows have no coordinates: a placeholder row per event, mostly
+  zone-based events. In Rhode Island, 834 of 2,286 rows (689 zone, 145
+  county).
+  YEARMONTH can be wrong: the 2006 file also holds points of 72 Rhode Island
+  events from 2023 to 2026, stamped 200610. Their EVENT_ID, EPISODE_ID and
+  coordinates agree with the details, so take dates from the details, never
+  from this table.
+  Refresh: as config 21, only changed years are downloaded. A year is also
+  downloaded again when config 21's events for that year change, so that a
+  new event's points are not missed.

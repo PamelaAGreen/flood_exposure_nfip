@@ -64,7 +64,7 @@
 # Values come from the configs and configs/_aoi.yaml; nothing about a
 # source is typed here. Configs 07 and 08 (tool: python) are not run by
 # this script; they wait for week 9. A python config runs here only if it
-# has a line in method_for (21).
+# has a line in method_for (21, 22).
 
 set -euo pipefail
 
@@ -941,7 +941,7 @@ land_mrlc() {
   replace_and_log "$layer" "$cfg" "$tmp" "$out" "pixels=${size}" "$zip"
 }
 
-# 21: a Python script that reads the config itself, writes the bronze file
+# 21, 22: a Python script that reads the config itself, writes the bronze file
 # through the same temp path and logs in the same format
 land_storm_events() {
   local layer="$1" cfg="$2" script out
@@ -974,6 +974,7 @@ method_for() {
     nfip_claims)           echo "land_openfema_paged|OpenFEMA API, paged by id, skipped when FEMA's refresh date is unchanged" ;;
     nfip_policies)         echo "land_openfema_paged|OpenFEMA API, paged by id, counted in yearly pieces, skipped when FEMA's refresh date is unchanged" ;;
     storm_events_details)  echo "land_storm_events|python scripts/storm_events.py, only the years whose NCEI file name changed" ;;
+    storm_events_locations) echo "land_storm_events|python scripts/storm_events.py, the points of the events in config 21" ;;
     *)                    echo "" ;;
   esac
 }

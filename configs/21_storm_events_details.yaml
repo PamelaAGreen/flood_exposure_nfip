@@ -13,6 +13,12 @@ filter:
   first_year: 1996
   where: "TRY_CAST(STATE_FIPS AS INTEGER) = {state_fips}"   # {state_fips} from configs/_aoi.yaml; as numbers (the files write 6, not 06); some rows have it empty
 
+check:
+  year_column: YEAR
+  unique_key: [EVENT_ID]
+  allowed:
+    CZ_TYPE: [C, Z]
+
 output:
   dir: data/bronze
   file: bronze_storm_events_details.parquet
