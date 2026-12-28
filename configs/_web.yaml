@@ -288,12 +288,35 @@ layers:
     layer: none        # JSON table, no geometry, not tiled
     card: none
 
+  # The flood episodes under the timeline: one row per town/city (and for the
+  # whole area, unit_id 'AOI') and NOAA Storm Events episode, with its NFIP
+  # claims. Every rule (placement, claim window, shares) is in
+  # transform/66 to 68. Claims keep one decimal: a town's are shares.
+  - name: unit_episodes
+    source: lake.unit_episodes
+    filter: none
+    columns:
+      - unit_id
+      - year
+      - start_date
+      - end_date
+      - event_types
+      - inland_placement
+      - coastal_placement
+      - {name: claims, round: 1}
+      - {name: paid, round: 0}
+    output:
+      format: json
+      path: web/data/unit_episodes.json
+    layer: none        # JSON table, no geometry, not tiled
+    card: none
+
 notes: >
   Row counts at design time: huc12 76, huc12_occupancy 387, flood_zones 7,187,
   gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,549, flood_points
-  27,709, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960.
+  27,709, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150.
   The map uses towns, flood_zones, structures, flood_points, buildings, aoi_outline,
-  unit_not_assigned and unit_timeline; the
+  unit_not_assigned, unit_timeline and unit_episodes; the
   huc12, huc12_occupancy and gauges entries stay so a gauge or subbasin map
   can be rebuilt from them, but their files are no longer in web/data/.
   The dollar columns are USACE modeled estimates (val_struct, val_cont), not
