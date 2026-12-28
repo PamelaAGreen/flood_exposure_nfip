@@ -21,6 +21,8 @@ scripts/03_build_datalake.sh refresh silver_usgs_gauge_daily
 scripts/03_build_datalake.sh refresh silver_usgs_wbd_huc12
 scripts/03_build_datalake.sh refresh silver_nfip_claims
 scripts/03_build_datalake.sh refresh silver_nfip_policies
+scripts/03_build_datalake.sh refresh silver_storm_events_details
+scripts/03_build_datalake.sh refresh silver_storm_events_locations
 
 # Expire snapshots past configs/_lake.yaml's retention and delete their files
 scripts/03_build_datalake.sh expire

@@ -33,7 +33,7 @@ silver:
   sort: "EVENT_ID"   # no geometry: sorted by EVENT_ID (unique), no Hilbert, bbox or CRS
 
 notes: >
-  Run by hand for now (not in the nightly lists):
+  In the nightly (ingest.sh, before config 22). Run by hand with:
   scripts/01_ingest_bronze.sh storm_events_details
   Source: NCEI Storm Events bulk files, one gzipped CSV per year, national.
   The file name ends in the date NCEI made it (c{created}); the directory can
@@ -58,7 +58,7 @@ notes: >
   have none, recent ones are zero although NFIP claims were paid, and large
   figures can be county totals attached to one village.
   Silver (2026-12-28): by hand, scripts/02_optimize_silver.sh --force
-  --if-changed storm_events_details (not in the nightly), the table branch:
+  --if-changed storm_events_details (nightly: optimize.sh), the table branch:
   EVENT_ID, EPISODE_ID cast to BIGINT, CZ_FIPS and STATE_FIPS to INTEGER,
   sorted by EVENT_ID, zstd. All 51 columns kept; BEGIN_DATE_TIME and
   END_DATE_TIME stay as delivered text (29-MAR-10 09:00:00), parsed in

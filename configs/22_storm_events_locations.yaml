@@ -34,7 +34,7 @@ silver:
   point_from: "LONGITUDE,LATITUDE"   # geometry is built from these; rows without coordinates stay in bronze only
 
 notes: >
-  Run by hand for now (not in the nightly lists), after config 21:
+  In the nightly (ingest.sh, after config 21). Run by hand, after config 21:
   scripts/01_ingest_bronze.sh storm_events_locations
   It fails if config 21 has not landed.
   A row is one location point of an event: an event can have several
@@ -55,7 +55,7 @@ notes: >
   downloaded again when config 21's events for that year change, so that a
   new event's points are not missed.
   Silver (2026-12-28): by hand, scripts/02_optimize_silver.sh --force
-  --if-changed storm_events_locations (not in the nightly). Rows without
+  --if-changed storm_events_locations (nightly: optimize.sh). Rows without
   coordinates are left out (they stay in bronze): 2,286 in bronze, 1,452 in
   silver, for 701 events. Points built in EPSG:4326, columns cast, bbox
   added, Hilbert sort over the AOI, zstd. All 11 columns kept.
