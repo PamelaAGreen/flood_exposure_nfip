@@ -13,6 +13,7 @@
 #   scripts/02_optimize_silver.sh --force --if-changed nws_gauges
 #   scripts/02_optimize_silver.sh --force --if-changed usgs_peaks
 #   scripts/02_optimize_silver.sh --force --if-changed usgs_episode_levels
+#   scripts/02_optimize_silver.sh --force --if-changed noaa_tide_stations
 # usfs_wildfire and usgs_gauge_series_catalog are tables with no silver layer.
 set -e
 cd "$(dirname "$0")"
