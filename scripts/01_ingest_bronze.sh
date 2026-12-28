@@ -202,8 +202,8 @@ require_aoi_bbox() {
 # ---- Shared steps ----
 
 # Temp files from a failed run are moved to data/_tmp/failed/<timestamp>/,
-# never deleted and never left in the way: the evidence is kept and the
-# next run starts clean. TRACKED holds the current layer's temp paths.
+# not deleted here and never left in the way: the evidence is kept (ingest.sh
+# deletes it after 14 days) and the next run starts clean. TRACKED holds the current layer's temp paths.
 FAILED_DIR="${TMP_DIR}/failed"
 TRACKED=()
 

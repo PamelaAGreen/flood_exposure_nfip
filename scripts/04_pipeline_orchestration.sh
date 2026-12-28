@@ -20,8 +20,11 @@
 #       its tasks and the next slot. A failed task is named; no scheduled
 #       run for the slot, no next slot or no server is SILENT, and a manual
 #       run does not count. Cron: the newest log and the failure marker,
-#       only if the crontab has the run_nightly.sh line. Then the newest
-#       lines of the bronze log. Read-only.
+#       only if the crontab has the run_nightly.sh line. Then, cron installed
+#       or not, any run_nightly.sh marker (LAST_RUN_DEGRADED,
+#       LAST_RUN_FAILED) with its date and whether it is older than the last
+#       Prefect run; these lines follow the verdict and don't change it. Then
+#       the newest lines of the bronze log. Read-only.
 #
 #   scripts/04_pipeline_orchestration.sh run
 #       Run the whole pipeline once now with ./run_nightly.sh (the cron
@@ -46,6 +49,7 @@ set -euo pipefail
 
 LOG_DIR="logs"
 MARKER="${LOG_DIR}/LAST_RUN_FAILED"
+DEGRADED_MARKER="${LOG_DIR}/LAST_RUN_DEGRADED"
 BRONZE_LOG="data/bronze/ingest_bronze.log"
 RUN_SCRIPT="run_nightly.sh"
 PREFECT_API="${PREFECT_API_URL:-http://127.0.0.1:4200/api}"
@@ -71,6 +75,32 @@ last_good() {
   done
   echo "$list"
 }
+
+# One line for each marker run_nightly.sh left: its date, the layers of a
+# DEGRADED one, and how it compares with the newest Prefect run ($1, that
+# run's start in ISO form, or empty when there is none to compare with)
+marker_notes() {
+  local f name detail when last="" age
+  if [[ -n "$1" ]]; then
+    last=$(python3 -I -c 'import sys, datetime as d; print(int(d.datetime.fromisoformat(sys.argv[1].replace("Z", "+00:00")).timestamp()))' "$1")
+  fi
+  for f in "$DEGRADED_MARKER" "$MARKER"; do
+    [[ -e "$f" ]] || continue
+    name="FAILED"; detail=""
+    if [[ "$f" == "$DEGRADED_MARKER" ]]; then name="DEGRADED"; detail=", failed layers: $(cat "$f")"; fi
+    when=$(date -r "$f" +%s)
+    if [[ -z "$last" ]]; then
+      age="no Prefect run to compare it with"
+    elif (( when < last )); then
+      age="older than the last Prefect run ($(local_time "$last"))"
+    else
+      age="NEWER than the last Prefect run ($(local_time "$last"))"
+    fi
+    echo "run_nightly.sh ${name} on $(local_time "$when")${detail}: ${age} [${f}]"
+  done
+}
+
+local_time() { python3 -I -c 'import sys, time; print(time.strftime("%Y-%m-%d %H:%M", time.localtime(int(sys.argv[1]))))' "$1"; }
 
 # Process ids of Python processes serving nightly_flow.py from this repo
 serve_pids() {
@@ -195,6 +225,8 @@ PY
       done
     done
     echo "$VERDICT"
+    LAST_PREFECT=$(jq -r '[.[].start_time | select(. != null)] | max // empty' <<<"$RUNS")
+    marker_notes "$LAST_PREFECT"
     echo
 
     echo "== Prefect: ${FLOW_NAME}, scheduled ${SLOT_LABEL} =="
@@ -222,7 +254,6 @@ PY
     else
       echo "no ${RUN_SCRIPT} line in the crontab (Prefect is the live scheduler)"
     fi
-    [[ ! -e "$MARKER" ]] || echo "failure marker present: ${MARKER} (from a ${RUN_SCRIPT} run that failed)"
     echo
 
     echo "== Newest bronze log lines =="

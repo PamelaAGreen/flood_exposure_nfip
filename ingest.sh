@@ -12,6 +12,11 @@
 # and exit status 3, so nothing mistakes it for green. Any other nonzero
 # status would be a bug in this script.
 #
+# First, failed-download folders in data/_tmp/failed/ older than
+# FAILED_KEEP_DAYS days are deleted; each removal is printed and logged in
+# data/bronze/ingest_bronze.log. Age is the folder's modification time (when
+# a file last moved into it), not the date in its name, which can be older.
+#
 # Run by hand, not nightly (large downloads that change yearly, or sources
 # that no longer change; the WBD service often returns 504s):
 #   scripts/01_ingest_bronze.sh usace_nsi_structures
@@ -29,6 +34,19 @@ RETRY_WAIT="${INGEST_RETRY_WAIT:-1500}"   # seconds; 1500 = 25 minutes (override
 # Dec 16, would otherwise sit for 10 minutes). Hand runs leave it unset: no cap.
 CURL_MAX_TIME=300
 export CURL_MAX_TIME
+
+# Old evidence of failed downloads: only the dated folders 01_ingest_bronze.sh
+# makes, directly under data/_tmp/failed/
+FAILED_KEEP_DAYS=14
+if [ -d data/_tmp/failed ]; then
+  find data/_tmp/failed -mindepth 1 -maxdepth 1 -type d -name '[0-9]*_[0-9]*' -mtime +"$FAILED_KEEP_DAYS" |
+  while IFS= read -r DIR; do
+    FILES=$(find "$DIR" -type f | wc -l | tr -d ' ')
+    rm -rf "$DIR"
+    mkdir -p data/bronze
+    echo "$(date '+%Y-%m-%d %H:%M:%S')  ingest  removed $DIR (${FILES} files, older than ${FAILED_KEEP_DAYS} days)" | tee -a data/bronze/ingest_bronze.log
+  done
+fi
 
 FAILED=""
 for L in $LAYERS; do

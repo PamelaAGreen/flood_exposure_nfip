@@ -26,6 +26,13 @@ read-only: it reports; it never fixes.
    then STOP. Diagnosis and repair are a separate task the user
    initiates; a morning check that mutates things isn't a check.
 
+## Hand runs of run_nightly.sh
+
+`check` lists `logs/LAST_RUN_DEGRADED` and `logs/LAST_RUN_FAILED` under the
+verdict, cron installed or not, with their date and whether each is older
+than the last Prefect run. Report them after the verdict; they don't change
+it.
+
 ## Cron checks
 
 Only if the crontab has the `run_nightly.sh` line (rung one); otherwise

@@ -111,9 +111,9 @@ the run history (15 s) and half of the 10-minute hang on Dec 16. A bad
 night sends 6 requests to a failing FEMA URL, not 12. If a layer still
 fails, `ingest.sh` ends with `INGEST PARTIAL: failed layers: <names>` and
 exit status 3. A failed layer leaves its temp files in
-`data/_tmp/failed/`; nothing cleans that folder, so look in it now and then.
-Because a retry re-downloads all five FEMA counties, a late-county
-failure leaves several ZIPs there.
+`data/_tmp/failed/`; `ingest.sh` deletes the folders there once they are
+older than 14 days, and logs each one. Because a retry re-downloads all five
+FEMA counties, a late-county failure leaves several ZIPs there.
 
 **A partial ingest ends DEGRADED, not green.** The flow accepts exit
 status 3 from `ingest` only, runs `optimize`, `contract gate`,
@@ -172,7 +172,10 @@ the agent:
 scripts/04_pipeline_orchestration.sh check
 ```
 
-It answers GREEN, DEGRADED, FAILED, SILENT, SKIPPED or RUNNING.
+It answers GREEN, DEGRADED, FAILED, SILENT, SKIPPED or RUNNING. Under that
+line it lists any `LAST_RUN_DEGRADED` or `LAST_RUN_FAILED` marker left by
+`run_nightly.sh`, a hand run included, with its date and whether it is older
+than the last Prefect run.
 
 ## Mac setup (once)
 
