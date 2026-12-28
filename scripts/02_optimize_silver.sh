@@ -257,10 +257,15 @@ if [[ -z "$GEOM" ]]; then
   echo "Table (no geometry): $CFG"
 
   # "value:DOUBLE,time:DATE" -> CAST("value" AS DOUBLE) AS "value", ...
+  # In a text column an empty string is a missing value: null, not a bad value.
+  # Typed columns are cast as they are (NULLIF(number, '') is an error).
+  TEXT_COLUMNS=$(q "SELECT column_name FROM (DESCRIBE SELECT * FROM read_parquet('$IN')) WHERE column_type = 'VARCHAR';")
   REPLACE_LIST=""
   for pair in ${CAST//,/ }; do
     [[ "$pair" =~ ^[A-Za-z_][A-Za-z0-9_]*:[A-Z][A-Z0-9_]*$ ]] || { echo "Bad silver.cast entry in $CFG: $pair" >&2; exit 1; }
-    REPLACE_LIST="${REPLACE_LIST:+$REPLACE_LIST, }CAST(\"${pair%%:*}\" AS ${pair#*:}) AS \"${pair%%:*}\""
+    VALUE="\"${pair%%:*}\""
+    ! grep -qxF "${pair%%:*}" <<< "$TEXT_COLUMNS" || VALUE="NULLIF($VALUE, '')"
+    REPLACE_LIST="${REPLACE_LIST:+$REPLACE_LIST, }CAST($VALUE AS ${pair#*:}) AS \"${pair%%:*}\""
   done
   ORDER_LIST=""
   for col in ${SORT//,/ }; do
