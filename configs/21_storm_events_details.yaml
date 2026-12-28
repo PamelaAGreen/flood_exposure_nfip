@@ -22,6 +22,10 @@ crs:
   storage: none
   native: none
 
+silver:
+  cast: "EVENT_ID:BIGINT,EPISODE_ID:BIGINT,CZ_FIPS:INTEGER,STATE_FIPS:INTEGER"   # column:DuckDB type; bronze is all text, and a bad or empty value fails loudly
+  sort: "EVENT_ID"   # no geometry: sorted by EVENT_ID (unique), no Hilbert, bbox or CRS
+
 notes: >
   Run by hand for now (not in the nightly lists):
   scripts/01_ingest_bronze.sh storm_events_details
@@ -47,3 +51,10 @@ notes: >
   Damage fields are kept here but are not shown on the map: many flood records
   have none, recent ones are zero although NFIP claims were paid, and large
   figures can be county totals attached to one village.
+  Silver (2026-12-28): by hand, scripts/02_optimize_silver.sh --force
+  --if-changed storm_events_details (not in the nightly), the table branch:
+  EVENT_ID, EPISODE_ID cast to BIGINT, CZ_FIPS and STATE_FIPS to INTEGER,
+  sorted by EVENT_ID, zstd. All 51 columns kept; BEGIN_DATE_TIME and
+  END_DATE_TIME stay as delivered text (29-MAR-10 09:00:00), parsed in
+  transform/. 2,412 rows in both, 344 of them flood events. CZ_FIPS is a
+  county code when CZ_TYPE is C and an NWS zone number when it is Z.
