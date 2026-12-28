@@ -1,0 +1,27 @@
+# Contract for one table. Every line here is a promise the gate tests
+# nightly. If a promise stops being true on purpose, change it HERE.
+
+table: silver_storm_events_details
+description: NOAA NCEI Storm Events details for the AOI's state from 1996, one row per event of every type with every field as delivered, sorted by EVENT_ID; a table with no geometry.
+
+schema:                 # from DESCRIBE; only what downstream depends on
+  required_columns:
+    - {name: EVENT_ID, type: BIGINT}
+    - {name: EPISODE_ID, type: BIGINT}
+    - {name: EVENT_TYPE, type: VARCHAR}
+    - {name: CZ_TYPE, type: VARCHAR}           # C = county, Z = NWS forecast zone
+    - {name: CZ_FIPS, type: INTEGER}           # county code or zone number, by CZ_TYPE
+    - {name: STATE_FIPS, type: INTEGER}
+    - {name: BEGIN_DATE_TIME, type: VARCHAR}   # local time as delivered, e.g. 29-MAR-10 09:00:00
+    - {name: END_DATE_TIME, type: VARCHAR}
+
+# No geometry: or extent: sections: this table has no geometry column.
+
+freshness:
+  max_age_hours: 1800   # 75 days; NCEI republishes the yearly files about monthly, and a run that skips leaves the file unchanged
+
+volume:
+  min_rows: 1930        # about 80% of today's 2,412 RI events, the "something upstream broke" floor
+
+on_violation: quarantine   # quarantine | halt — both stop the run;
+                           # no row-level checks apply here, so nothing is copied to data/quarantine/
