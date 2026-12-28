@@ -1,0 +1,29 @@
+# Contract for one table. Every line here is a promise the gate tests
+# nightly. If a promise stops being true on purpose, change it HERE.
+
+table: silver_nws_forecast_zones
+description: National Weather Service public forecast zone polygons for the AOI's state (16 April 2026 set) in EPSG:4326 as valid, non-null multipolygons, to place zone-based Storm Events in towns/cities.
+
+schema:                 # from DESCRIBE; only what downstream depends on
+  required_columns:
+    - {name: ZONE, type: VARCHAR}     # 3 characters; CZ_FIPS of a Storm Events row with CZ_TYPE Z
+    - {name: NAME, type: VARCHAR}
+    - {name: geometry, type: GEOMETRY}
+
+geometry:
+  crs: EPSG:4326        # the silver standard from week 2
+  validity: required    # invalid polygons give wrong answers, not errors
+  nulls: reject         # or: quarantine
+
+extent:
+  bbox: aoi             # from configs/_aoi.yaml — never typed coordinates
+  tolerance_deg: 0.05   # a little slack for edge geometries
+
+freshness:
+  max_age_hours: 17520  # 730 days; not in the nightly run, so the file changes only when rebuilt by hand (scripts/01_ingest_bronze.sh nws_forecast_zones, then scripts/02_optimize_silver.sh --force nws_forecast_zones); NWS changes the zones a few times a year and the file name is pinned in config 23, so this only catches a layer that was never refreshed
+
+volume:
+  min_rows: 8           # exact; the zone records for Rhode Island in the 16 April 2026 file
+
+on_violation: quarantine   # quarantine | halt — both stop the run;
+                           # quarantine also saves offending rows to data/quarantine/
