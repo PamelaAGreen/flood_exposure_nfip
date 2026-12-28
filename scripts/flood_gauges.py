@@ -4,12 +4,15 @@
 source.kind in the config picks what is landed:
   nws_gauges   config 25: NWS gauges in the AOI box, with stages and crests
   usgs_peaks   config 26: USGS annual peaks for the sites of those gauges
+  usgs_episode_levels
+               config 27: USGS 15-minute gage height around each flood episode
 
 Everything comes from the config and configs/_aoi.yaml.
 
 Usage (run from the repo root):
     scripts/01_ingest_bronze.sh nws_gauges
     scripts/01_ingest_bronze.sh usgs_peaks
+    scripts/01_ingest_bronze.sh usgs_episode_levels
 """
 import argparse
 import datetime
@@ -21,6 +24,7 @@ import urllib.request
 
 import duckdb
 import pyarrow as pa
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import yaml
 
@@ -65,15 +69,20 @@ def usgs_headers():
     return {"X-Api-Key": key}
 
 
-def lake_values(table, column):
-    """The distinct non-empty values of one lake column, sorted; read-only."""
+def lake_rows(query):
+    """The rows of a query on the lake, attached read-only as lake."""
     con = duckdb.connect()
     con.execute("LOAD ducklake")
     con.execute(f"ATTACH 'ducklake:{CATALOG}' AS lake (DATA_PATH 'data/lake/', READ_ONLY)")
-    rows = con.execute(f'SELECT DISTINCT "{column}" FROM lake.{table} '
-                       f"WHERE \"{column}\" <> '' ORDER BY 1").fetchall()
+    rows = con.execute(query).fetchall()
     con.close()
-    return [row[0] for row in rows]
+    return rows
+
+
+def lake_values(table, column):
+    """The distinct non-empty values of one lake column, sorted."""
+    return [row[0] for row in lake_rows(f'SELECT DISTINCT "{column}" FROM lake.{table} '
+                                        f"WHERE \"{column}\" <> '' ORDER BY 1")]
 
 
 def as_text(value):
@@ -149,7 +158,101 @@ def land_usgs_peaks(cfg, aoi):
     return table
 
 
-KINDS = {"nws_gauges": land_nws_gauges, "usgs_peaks": land_usgs_peaks}
+def episode_windows(keep):
+    """[(first day, last day)] around the flood episodes, merged, oldest first."""
+    episodes = lake_rows(f"SELECT min(begin_date), max(end_date) FROM lake.{keep['episodes_from']} "
+                         "GROUP BY coalesce(episode_id, -event_id)")
+    before, after = (datetime.timedelta(days=keep[k]) for k in ("days_before", "days_after"))
+    first = keep["first_date"]
+    windows = []
+    for start, end in sorted((b - before, e + after) for b, e in episodes):
+        if end < first:
+            continue
+        start = max(start, first)
+        # overlapping or touching: the requests for both would repeat readings
+        if windows and start <= windows[-1][1] + datetime.timedelta(days=1):
+            windows[-1][1] = max(windows[-1][1], end)
+        else:
+            windows.append([start, end])
+    return [tuple(w) for w in windows]
+
+
+def span(window):
+    """The first and last instant asked for a window, as the API writes times."""
+    start, end = window
+    return (f"{start}T00:00:00+00:00", f"{end + datetime.timedelta(days=1)}T12:00:00+00:00")
+
+
+def rows_table(rows):
+    """Rows as a table of text columns, in a fixed order."""
+    rows.sort(key=lambda r: (r["monitoring_location_id"], r["time_series_id"], r["time"]))
+    columns = sorted({k for r in rows for k in r})
+    return pa.table({k: pa.array([as_text(r.get(k)) for r in rows], pa.string()) for k in columns})
+
+
+def land_usgs_episode_levels(cfg, aoi):
+    source, keep = cfg["source"], cfg["filter"]
+    gauges = lake_rows(f'SELECT "{keep["site_column"]}", "{keep["stages_column"]}" FROM lake.{keep["sites_from"]} '
+                       f'WHERE "{keep["site_column"]}" <> \'\'')
+    sites = sorted({keep["site_prefix"] + number for number, stages in gauges
+                    if json.loads(stages)["categories"]["minor"]["stage"] != -9999})
+    windows = episode_windows(keep)
+    if not sites or not windows:
+        raise SystemExit(f"{len(sites)} sites and {len(windows)} windows; bronze file left untouched")
+
+    out = os.path.join(cfg["output"]["dir"], cfg["output"]["file"])
+    record_path = os.path.splitext(out)[0] + ".windows"
+    landed = {}
+    if os.path.exists(out) and os.path.exists(record_path):
+        with open(record_path) as f:
+            saved = json.load(f)
+        if saved["sites"] == sites:
+            landed = saved["windows"]
+    key = lambda w: f"{w[0]}/{w[1]}"
+    recent = datetime.date.today() - datetime.timedelta(days=cfg["filter"]["refetch_days"])
+    wanted = [w for w in windows if key(w) not in landed or w[1] >= recent]
+    dropped = set(landed) - {key(w) for w in windows}
+    print(f"Sites: {len(sites)}; windows: {len(windows)} ({windows[0][0]} to {windows[-1][1]}); "
+          f"to download: {len(wanted)}.")
+    if not wanted and not dropped:
+        return None, {"path": record_path, "rows": sum(landed.values()), "windows": len(windows)}
+
+    headers = usgs_headers() if wanted else {}
+    old = pq.read_table(out) if landed else None
+    parts, record = [], {}
+    for window in windows:
+        lo, hi = span(window)
+        if window in wanted:
+            url = (f"{source['url']}?f=json&monitoring_location_id={','.join(sites)}"
+                   f"&parameter_code={source['parameter_code']}&datetime={lo}/{hi}".replace("+00:00", "Z")
+                   + f"&limit={source['limit']}")
+            rows = []
+            while url:
+                page = fetch_json(url, headers)
+                rows += [{"id": f["id"], **f["properties"], "geometry": f["geometry"]} for f in page["features"]]
+                url = next((link["href"] for link in page.get("links", []) if link.get("rel") == "next"), None)
+            part = rows_table(rows) if rows else None
+        else:
+            times = old["time"]
+            part = old.filter(pc.and_(pc.greater_equal(times, lo), pc.less_equal(times, hi)))
+            if part.num_rows != landed[key(window)]:
+                raise SystemExit(f"{out} has {part.num_rows} rows for {key(window)}, the record says "
+                                 f"{landed[key(window)]}. Delete {record_path} to download every window.")
+        record[key(window)] = part.num_rows if part is not None else 0
+        if record[key(window)]:
+            parts.append(part)
+    if not parts:
+        raise SystemExit("No readings in any window; bronze file left untouched")
+    table = pa.concat_tables(parts, promote_options="default")
+
+    print(f"Sites with readings: {len(set(table['monitoring_location_id'].to_pylist()))} of {len(sites)}; "
+          f"windows with readings: {sum(n > 0 for n in record.values())} of {len(windows)}.")
+    return table, {"path": record_path, "windows": len(windows), "downloaded": len(wanted),
+                   "content": {"sites": sites, "windows": record}}
+
+
+KINDS = {"nws_gauges": land_nws_gauges, "usgs_peaks": land_usgs_peaks,
+         "usgs_episode_levels": land_usgs_episode_levels}
 
 
 def main():
@@ -164,7 +267,22 @@ def main():
     out = os.path.join(cfg["output"]["dir"], cfg["output"]["file"])
     tmp = os.path.join(TMP_DIR, cfg["output"]["file"])
 
-    table = KINDS[cfg["source"]["kind"]](cfg, aoi)
+    def log(result, note=""):
+        line = (f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}  {layer}  {result}  config={args.config}"
+                f"{note}  seconds={time.time() - started:.0f}")
+        print(line)
+        with open(LOG_FILE, "a") as f:
+            f.write(line + "\n")
+
+    # a kind that keeps a record of what it landed returns (table, record);
+    # table is None when there was nothing to download
+    table, record = KINDS[cfg["source"]["kind"]](cfg, aoi), None
+    if isinstance(table, tuple):
+        table, record = table
+    if table is None:
+        print("Skipped: every window is landed and none is recent. Bronze kept; nothing downloaded.")
+        log("skipped", f"  rows={record['rows']}  windows={record['windows']}")
+        return
 
     keys = list(zip(*(table[c].to_pylist() for c in cfg["check"]["unique_key"])))
     if len(keys) != len(set(keys)):
@@ -182,12 +300,13 @@ def main():
         os.replace(tmp, out)
         print(f"Replaced {out}")
 
+    note = ""
+    if record:          # written only once the bronze file is in place
+        with open(record["path"], "w") as f:
+            json.dump(record["content"], f, indent=1)
+        note = f"  windows={record['windows']}  downloaded={record['downloaded']}"
     print(f"File size: {os.path.getsize(out):,} bytes.")
-    line = (f"{datetime.datetime.now():%Y-%m-%d %H:%M:%S}  {layer}  rows={table.num_rows}{status}  "
-            f"native={cfg['crs']['native']}  config={args.config}  seconds={time.time() - started:.0f}")
-    print(line)
-    with open(LOG_FILE, "a") as f:
-        f.write(line + "\n")
+    log(f"rows={table.num_rows}{status}  native={cfg['crs']['native']}", note)
 
 
 if __name__ == "__main__":

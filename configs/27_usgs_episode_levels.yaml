@@ -1,0 +1,65 @@
+name: usgs_episode_levels
+description: USGS continuous gage height (parameter 00065) around each flood episode, for the USGS sites of the NWS gauges that have a minor flood stage, from the Water Data APIs.
+
+tool: python
+
+source:
+  url: https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items
+  script: scripts/flood_gauges.py
+  kind: usgs_episode_levels
+  parameter_code: "00065"      # quoted: leading zeros matter. Gage height, ft
+  limit: 50000                 # page size; "next" links are followed
+
+filter:
+  bbox: none
+  # sites: config 25's gauges with a USGS number and an NWS minor flood stage
+  sites_from: silver_nws_gauges
+  site_column: usgsId
+  site_prefix: "USGS-"
+  stages_column: flood         # JSON; a minor stage of -9999 means none
+  # windows: the episodes of transform 66 (an episode_id, or an event without one)
+  episodes_from: storm_flood_events
+  days_before: 1
+  days_after: 3
+  first_date: 2007-10-01       # when the 15-minute readings start
+  refetch_days: 90             # windows ending this recently are downloaded again
+
+check:
+  unique_key: [time_series_id, time]
+
+output:
+  dir: data/bronze
+  file: bronze_usgs_episode_levels.parquet
+  format: parquet              # a table, no geometry column
+
+crs:
+  storage: none
+  native: EPSG:4326            # of the site point, kept as GeoJSON text in geometry
+
+silver:
+  cast: "value:DOUBLE,time:TIMESTAMPTZ"
+  sort: "monitoring_location_id,time_series_id,time"
+
+notes: >
+  Not in the nightly yet. Run by hand, after config 25 and transform 66:
+  scripts/01_ingest_bronze.sh usgs_episode_levels
+  Window rule: each flood episode (the events of one episode_id) runs from 1
+  day before its first begin date to 3 days after its last end date, because
+  rivers crest after the rain. Windows that overlap or touch are merged, and
+  windows are cut at first_date. A window is requested from 00:00 UTC of its
+  first day to 12:00 UTC of the day after its last, so local days are whole.
+  Only episode windows are downloaded: the map rates each flood episode, and
+  every 15-minute value since 2007 would be millions of rows for mostly dry
+  days.
+  One request per window covers all the sites. A .windows file beside bronze
+  records what was landed; later runs download only new or changed windows
+  and those ending in the last refetch_days days, and keep the rest. A change
+  in the list of sites downloads every window again.
+  Readings can be provisional (approval_status) and USGS revises them, hence
+  the refetch. A revision to a window older than that is not picked up:
+  delete the .windows file to download everything again.
+  Lag: windows come from the lake, so in a nightly run a new episode gets its
+  readings the following night, after transform 66 has added it.
+  A site has no rows where it was not recording: 01118500 starts in October
+  2023. The USGS key comes from the environment or the USGS_API_KEY= line of
+  .env, and is sent as the X-Api-Key header. value is text, as delivered.

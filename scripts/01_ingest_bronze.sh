@@ -64,7 +64,7 @@
 # Values come from the configs and configs/_aoi.yaml; nothing about a
 # source is typed here. Configs 07 and 08 (tool: python) are not run by
 # this script; they wait for week 9. A python config runs here only if it
-# has a line in method_for (21, 22, 25, 26).
+# has a line in method_for (21, 22, 25, 26, 27).
 
 set -euo pipefail
 
@@ -941,7 +941,7 @@ land_mrlc() {
   replace_and_log "$layer" "$cfg" "$tmp" "$out" "pixels=${size}" "$zip"
 }
 
-# 21, 22, 25, 26: a Python script that reads the config itself, writes the bronze file
+# 21, 22, 25, 26, 27: a Python script that reads the config itself, writes the bronze file
 # through the same temp path and logs in the same format
 land_python_script() {
   local layer="$1" cfg="$2" script out
@@ -993,6 +993,7 @@ method_for() {
     gnis_places)           echo "land_vsizip_delimited|ogr2ogr CSV /vsizip//vsicurl/, -where" ;;
     nws_gauges)            echo "land_python_script|python scripts/flood_gauges.py, NWS gauges with stages and crests" ;;
     usgs_peaks)            echo "land_python_script|python scripts/flood_gauges.py, USGS annual peaks for those gauges' sites" ;;
+    usgs_episode_levels)   echo "land_python_script|python scripts/flood_gauges.py, 15-minute gage height around each flood episode" ;;
     *)                    echo "" ;;
   esac
 }
