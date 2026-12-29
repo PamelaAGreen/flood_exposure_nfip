@@ -137,7 +137,7 @@ flowchart LR
   style CHECKS fill:#f3f4f6,stroke:#9ca3af
 ```
 
-Open the full-size diagram: [docs/architecture.svg](docs/architecture.svg)
+[Open the full-size diagram](https://raw.githubusercontent.com/PamelaAGreen/flood_exposure_nfip/main/docs/architecture.png)
 
 | Layer | Where | What it is |
 |---|---|---|
