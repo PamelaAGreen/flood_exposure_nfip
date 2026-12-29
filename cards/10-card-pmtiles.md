@@ -43,21 +43,21 @@ The decisions, in order, with starting values. No hard rules exist; these are un
 * `--base-zoom=7`: points are kept at and above the base zoom. The default is the max zoom, which thins every lower zoom by 2.5x per level and would drop gauges.
 * No `--drop-*`, `--cluster-*` or `--gamma` flag: the same reason; a gauge is never merged with a neighbour.
 
-## Structure points (360,549 features, zoom 10-14, under 50 MB)
+## Structure points (360,613 features, zoom 10-14, under 50 MB)
 
 * `--minimum-zoom=10 --maximum-zoom=14`: the map draws from this file from zoom 10 (red and orange) and zoom 11 (grey). Below zoom 10 the red and orange points come from the flood points layer.
 * `--drop-rate=1 --no-feature-limit --no-tile-size-limit`: every point is in every zoom, so density never looks lower than it is. With the earlier thinning (`--base-zoom=13 --drop-rate=2.5`), zoom 10 would have held 6% of the points, zoom 11 16% and zoom 12 40%.
 * Built in two parts and joined with `tile-join`: zooms 10-11 keep only `flood_band` (the point's colour), zooms 12-14 keep every column. So the map opens no point popup below zoom 12.
 * Size when chosen: 27 MB, largest tile 782 KB (zoom 10). With every column at every zoom it was 37 MB and the zoom-10 tile 2.9 MB.
 
-## Flood points (27,709 features, zoom 7-9, under 1 MB)
+## Flood points (27,719 features, zoom 7-9, under 1 MB)
 
 * The structures in the 100-year and additional-risk bands only, so they show from the whole-area view. Grey points are not in this file.
 * `--minimum-zoom=7 --maximum-zoom=9`: from the map's minimum zoom up to where the structure points file starts (10).
 * `--drop-rate=1 --no-feature-limit --no-tile-size-limit`: every point is in every zoom; a dropped point would understate exposure. The export checks the count at every zoom.
 * Columns: `flood_band` only (the point's colour). No popup opens at these zooms.
-* Why a separate file: adding zooms 7-9 to the structure points would put all 360,549 points in a few tiles.
-* **Result (Rhode Island):** 0.36 MB (381,836 bytes) against the 1 MB target; 27,709 points at zooms 7, 8 and 9; largest tile 113 KB (zoom 8).
+* Why a separate file: adding zooms 7-9 to the structure points would put all 360,613 points in a few tiles.
+* **Result (Rhode Island):** 0.36 MB (381,983 bytes) against the 1 MB target; 27,719 points at zooms 7, 8 and 9; largest tile 113 KB (zoom 8).
 
 ## Building outlines (397,288 features, zoom 13-14, under 50 MB)
 
@@ -91,7 +91,7 @@ The decisions, in order, with starting values. No hard rules exist; these are un
 A built tileset proves itself: the file is under its size target, and the feature count at the max zoom matches the source. Check both for every layer.
 
 * **Size:** `ls -l` each `.pmtiles` against the target above.
-* **Count at max zoom:** decode the max-zoom tiles with `tippecanoe-decode` and compare with the DuckDB row count (HUC12 76, towns 39, FEMA 7,187, gauges 506, structures 360,549, flood points 27,709, buildings 397,288, AOI outline 1). Polygons cut at a tile edge appear in more than one tile, so count unique features, not tile rows. The only allowed shortfall is the sliver tolerance above (flood zones and buildings).
+* **Count at max zoom:** decode the max-zoom tiles with `tippecanoe-decode` and compare with the DuckDB row count (HUC12 76, towns 39, FEMA 7,187, gauges 506, structures 360,613, flood points 27,719, buildings 397,288, AOI outline 1). Polygons cut at a tile edge appear in more than one tile, so count unique features, not tile rows. The only allowed shortfall is the sliver tolerance above (flood zones and buildings).
 * **The as-needed flags can also act at the max zoom** if a tile overflows. If a count comes up short at the max zoom, raise `--maximum-tile-bytes` rather than accept the loss.
 * **Run output:** tippecanoe prints a message when it drops or merges features; read it, don't skip it.
 

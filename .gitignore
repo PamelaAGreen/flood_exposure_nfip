@@ -7,3 +7,4 @@ cold_test/
 logs/
 __pycache__/
 reference/
+.claude/settings.local.json
