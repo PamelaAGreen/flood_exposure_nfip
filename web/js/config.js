@@ -30,6 +30,8 @@ const COLORS = {
 // both fade in from OUTSIDE_FROM. Radius in px by zoom. Zoomed out, the points
 // are small and faint so that overlapping ones read as density and the town
 // shading shows through, and red and orange are a little larger than grey.
+// What a policy is: the "?" of the Insurance tab and of the policies measure
+const POLICY_UNIT = 'A policy insures one unit, which may be a whole building such as a house, a single condominium unit, a building’s contents only, or a commercial property. A condominium building can therefore hold many policies, and a ratio of 100 or more means many policies per building; it is not the share of buildings or households insured.';
 const OUTSIDE_FROM = 11;
 const FLOOD_RADIUS = ['interpolate', ['linear'], ['zoom'], 7, 0.6, 9, 0.9, 10, 1.1, 11, 1.4, 12, 1.9, 13, 2.5, 14, 3, 17, 6];
 const FLOOD_OPACITY = ['interpolate', ['linear'], ['zoom'], 7, 0.35, 9, 0.45, 10, 0.55, 11, 0.7, 12, 0.9];
@@ -322,8 +324,8 @@ const CONFIG = {
   //   method         'quantile': breaks from the data (the non-zero values of
   //                  the basis band, so the three bands share colors), or
   //                  'fixed': breaks, labels and an optional palette set here
-  //   note           the "?" beside the legend title; a band measure's is
-  //                  followed by choropleth.scaleNote
+  //   note           the "?" beside the legend title; on a band measure
+  //                  choropleth.scaleNote ends the same paragraph
   //   notes          instead of note: the whole "?" text, as paragraphs
   //   zeroIsNone     a value of 0 is drawn as "None"
   //   missing        text for a town with no value (the column is absent in the
@@ -337,27 +339,27 @@ const CONFIG = {
     { id: 'bcount', group: 'exposure', kind: 'band',
       label: 'Buildings (total)',
       columnTemplate: 'buildings_{band}', format: 'int', method: 'quantile', zeroIsNone: true,
-      note: 'Buildings with any part inside the flood zone. A count follows the size of the {unit}.' },
+      note: 'Number of buildings in the {unit} with any part of the building located within the flood zone. A count follows the size of the {unit}.' },
     { id: 'bshare', group: 'exposure', kind: 'band',
       label: 'Buildings (%)',
       columnTemplate: 'buildings_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
-      notes: ['Percent of all buildings in the {unit} with any part of the building located within the flood zone. The three flood bands share the same legend, with breaks taken from the 500-year values.'] },
+      note: 'Percent of all buildings in the {unit} with any part of the building located within the flood zone.' },
     { id: 'pcount', group: 'exposure', kind: 'band',
       label: 'People at night (total)',
       columnTemplate: 'people_{band}', format: 'int', method: 'quantile', zeroIsNone: true,
-      note: 'NSI estimate of people in the structures at 2 AM. A count follows the size of the {unit}.' },
+      note: 'Number of people in the {unit}, in structures within the flood zone at 2 AM (NSI estimate). A count follows the size of the {unit}.' },
     { id: 'pshare', group: 'exposure', kind: 'band',
       label: 'People at night (%)',
       columnTemplate: 'people_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
-      note: 'NSI estimate of people in the structures at 2 AM, as a share of the {unit}’s night total.' },
+      note: 'Percent of the {unit}’s night total who are in structures within the flood zone at 2 AM (NSI estimate).' },
     { id: 'dcount', group: 'exposure', kind: 'band',
       label: 'People by day (total)',
       columnTemplate: 'people_day_{band}', format: 'int', method: 'quantile', zeroIsNone: true,
-      note: 'NSI estimate of people in the structures at 2 PM, at work and school too. A count follows the size of the {unit}.' },
+      note: 'Number of people in structures within the flood zone at 2 PM, including people at places of work, shops, schools, etc. (NSI estimate). A count follows the size of the {unit}.' },
     { id: 'dshare', group: 'exposure', kind: 'band',
       label: 'People by day (%)',
       columnTemplate: 'people_day_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
-      note: 'NSI estimate of people in the structures at 2 PM, at work and school too, as a share of the {unit}’s daytime total.' },
+      note: 'Percent of the {unit}’s daytime total who are in structures within the flood zone at 2 PM, including people at places of work, shops, schools, etc. (NSI estimate).' },
     { id: 'ratio', group: 'insurance', kind: 'single',
       label: 'NFIP policies per 100 buildings in the 100-year zone',
       shortLabel: 'Policies per 100 buildings (100-year)',
@@ -365,7 +367,7 @@ const CONFIG = {
       breaks: [25, 50, 75, 100],
       labels: ['Under 25', '25 to 50', '50 to 75', '75 to 100', '100 or more (not full coverage)'],
       missing: 'Under 50 buildings in the zone: {n} {units}',
-      note: 'A policy is an insured unit, not a building, so a condominium building can have many: 100 or more means many policies per building, not full coverage. This is not the share of buildings insured. Hatched: fewer than 50 buildings in the 100-year zone.' },
+      notes: [POLICY_UNIT, 'Hatched: fewer than 50 buildings in the 100-year zone.'] },
     { id: 'change', group: 'insurance', kind: 'single',
       label: 'Change in policies in force, first date to reference date',
       shortLabel: 'Change in policies in force',
@@ -394,7 +396,7 @@ const CONFIG = {
     noValueColor: COLORS.noValue,
     hatch: { color: '#4a4f57', size: 16, width: 2 },   // lines over a town with no value (px)
     fillOpacity: 0.8,
-    scaleNote: 'The three flood bands share one color scale, with breaks taken from the 500-year values, so the same color means the same amount in all three.',
+    scaleNote: 'The three flood bands share the same legend, with breaks taken from the 500-year values.',
     // The fill fades out as you zoom in, in every basemap (the outlines stay): full
     // opacity up to zoom fullUntil, none from zoom noneBy.
     fade: { fullUntil: 12, noneBy: 14 },
@@ -499,7 +501,7 @@ const CONFIG = {
           return lines;
         },
         notes: [
-          'A policy insures one unit, which may be a whole building such as a house, a single condominium unit, a building’s contents only, or a commercial property. A condominium building can therefore hold many policies, and a ratio of 100 or more means many policies per building; it is not the share of buildings or households insured. This is not the share of buildings insured.',
+          POLICY_UNIT,
           'Policies are placed by census tract and split across the {units} by where the buildings are, so {unit} numbers are estimates. The first date may be low by about 1%.',
         ] },
       { tab: 'Claims', heading: 'Flood claims', helpLabel: 'About the claim numbers',
@@ -724,7 +726,7 @@ const CONFIG = {
   layersHelp: {
     label: 'When layers appear',
     paragraphs: [
-      'NSI Structure points in the 100-year zone (dark red) and with additional risk (orange) display from state-level to finer zooms to see where flood-exposed buildings cluster. Zoomed out they overlap: deeper color means more points close together.',
+      'NSI Structure points in the 100-year zone (dark red) and with additional risk (orange) display from the whole-area view to finer zooms to see where flood-exposed buildings cluster. Zoomed out they overlap: deeper color means more points close together.',
       'A point is shaded by the flood band of its building, so it can differ from the zone at the point itself.',
       'Red and orange points with a dark ring (seen from about {ring_scale} and closer) are buildings in a flood band with no NSI record.',
       'Additional risk means buildings outside the 100-year flood zone that fall in the 500-year flood zone.',
