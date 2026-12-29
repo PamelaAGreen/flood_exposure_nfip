@@ -1,5 +1,5 @@
 name: tiger_counties
-description: County polygons for the 5 AOI counties, geometry for the wildfire join.
+description: County polygons for the AOI counties.
 
 tool: ogr2ogr
 
@@ -22,7 +22,7 @@ crs:
 
 notes: >
   One row per AOI county. Smallest pipeline in the project — same pattern as the
-  biggest one, which is the point. Pairs with 05_usfs_wildfire.
+  biggest one, which is the point.
   Silver (2026-10-18): geometry_bbox (ogr2ogr's bbox, in EPSG:4269)
   dropped in silver_tiger_counties, replaced by a 4326 bbox; bronze keeps
   it. No renames.

@@ -83,7 +83,7 @@ notes: >
   are the likeliest to lack a newer building.
   lake.buildings is built from this layer (transform/40_buildings.sql): one
   row per building, NSI points linked by location (inside, else nearest
-  within 20 m in EPSG:5070). Since 2026-12-23 it replaces Overture there.
+  within 20 m in EPSG:5070).
   Rebuild silver by hand (this layer is not in optimize.sh, so the nightly
   never rebuilds it; run it after a new bronze ingest):
   scripts/02_optimize_silver.sh --force usa_structures

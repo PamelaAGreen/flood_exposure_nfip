@@ -1,6 +1,6 @@
 ---
 name: 09-write-a-raster-script
-description: Write the Python script that a raster/STAC pipeline config points to. Use when a config has tool: python and its source.script doesn't exist yet, or the user says "write the script for config 07/08," "build the raster ingest," or "the landsat/nclimgrid script." Writes exactly one script driven entirely by its config. The most carefully fenced skill in this repo: every parameter comes from YAML, nothing is invented.
+description: Write the Python script that a raster/STAC pipeline config points to. Use when a config has tool: python and its source.script doesn't exist yet, or the user says "write the script for this raster config" or "build the raster ingest." Writes exactly one script driven entirely by its config. The most carefully fenced skill in this repo: every parameter comes from YAML, nothing is invented.
 ---
 
 Source: Matt Forrest, SpatialLab pipelines roadmap (https://forrest.nyc/go/spatial-lab/).
@@ -40,21 +40,8 @@ single hardcoded value, it's wrong.
    the grid, the script dies loudly with the real error.
 6. Fewer than ~80 lines. If it's growing past that, stop and tell the
    user the config is asking for too much — split the config.
-7. Chunking (Zarr outputs): from the config notes. For this project
-   that means all of time, small spatial windows. If notes are silent
+7. Chunking (Zarr outputs): from the config notes. If notes are silent
    on chunks, ask; never pick chunk sizes yourself.
-
-## Known shapes in this repo
-
-- STAC + clip (config 07): pystac-client search with the config's
-  collection, datetime, cloud filter and bbox → pick asset → rioxarray
-  open → clip_box with the same bbox → write COG.
-- NetCDF subset (config 08): download the config's URLs → xarray open
-  → subset to padded bbox and last N years → write Zarr v3, zstd,
-  consolidated metadata, chunks per notes.
-
-Use these shapes. Do not introduce dask, parallelism, retries, caching,
-or a class hierarchy. Boring is correct.
 
 ## After writing
 
@@ -70,5 +57,5 @@ or a class hierarchy. Boring is correct.
 - Write a script for a config that doesn't exist (use 01-add-a-pipeline first)
 - Modify a config to fit the script — it's always the other way around
 - Run the script without showing the command first
-- Install packages silently: state what's needed (pystac-client,
-  rioxarray, xarray, zarr) and let the user install
+- Install packages silently: state what's needed and let the user
+  install

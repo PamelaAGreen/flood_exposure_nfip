@@ -38,7 +38,7 @@ COPY (
 "
 ```
 
-Drop the WHERE clause if the config has no bbox. The bbox struct columns exist in Overture data; for other Parquet sources ask the user what the geometry/bbox columns are called — do not guess.
+Drop the WHERE clause if the config has no bbox. Some Parquet sources carry bbox struct columns; ask the user what the geometry/bbox columns are called — do not guess.
 
 ### tool: duckdb (local PostGIS, incremental)
 

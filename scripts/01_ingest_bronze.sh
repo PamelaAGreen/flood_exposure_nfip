@@ -18,27 +18,9 @@
 #   scripts/01_ingest_bronze.sh <layer>
 #       Land one layer, e.g. census_tracts. <layer> is the config's name.
 #
-#   scripts/01_ingest_bronze.sh latest
-#       List the Overture releases still on S3, the newest one, and the
-#       one pinned in config 01. Overture removes old releases; moving
-#       the pin is a deliberate edit to config 01, never automatic.
-#
-#   scripts/01_ingest_bronze.sh themes
-#       List the theme/type folders in the Overture release.
-#
-#   scripts/01_ingest_bronze.sh describe <source>
-#       List an Overture source's columns and their types.
-#
-#   scripts/01_ingest_bronze.sh preview <source>
-#       Show an Overture source's first 5 rows.
-#
-# <source> is an Overture theme/type such as buildings/building, or a
-# full path to any remote GeoParquet in single quotes.
-#
 # Examples:
 #   scripts/01_ingest_bronze.sh list
 #   scripts/01_ingest_bronze.sh census_tracts
-#   scripts/01_ingest_bronze.sh describe places/place
 #
 # Every layer is replaced safely: the new file is written to data/_tmp/
 # and checked (rows > 0; rasters must also open with gdalinfo) before it
@@ -54,7 +36,6 @@
 # when the file was kept, and native CRS to data/bronze/ingest_bronze.log.
 #
 # Settings you can change without editing the script:
-#   S3_REGION      Region of the Overture S3 bucket (default us-west-2).
 #   USGS_API_KEY   If set, sent to the USGS Water Data API (configs 09,
 #                  10 and 11) as the X-Api-Key header. If it isn't set in
 #                  the environment, the USGS_API_KEY= line of .env in the
@@ -62,14 +43,12 @@
 #                  never sourced). Never put it in a config.
 #
 # Values come from the configs and configs/_aoi.yaml; nothing about a
-# source is typed here. Configs 07 and 08 (tool: python) are not run by
-# this script; they wait for week 9. A python config runs here only if it
-# has a line in method_for (21, 22, 25, 26, 27, 28, 29).
+# source is typed here. A python config runs here only if it has a line in
+# method_for (21, 22, 25, 26, 27, 28, 29).
 
 set -euo pipefail
 
 # ---- Settings ----
-S3_REGION="${S3_REGION:-us-west-2}"
 CONFIG_DIR="configs"
 AOI_FILE="${CONFIG_DIR}/_aoi.yaml"
 TMP_DIR="data/_tmp"
@@ -88,9 +67,6 @@ fi
 # CURL_MAX_TIME, when set (ingest.sh sets it for the nightly run), caps the
 # seconds one try may take; unset means no cap, for big hand-run downloads.
 CURL=(curl --fail -L -sS --retry 1 --retry-all-errors --retry-delay 10 ${CURL_MAX_TIME:+--max-time "$CURL_MAX_TIME"})
-
-# DuckDB setup for S3 GeoParquet: spatial for geometry, httpfs for S3
-SETUP="INSTALL spatial; LOAD spatial; INSTALL httpfs; LOAD httpfs; SET s3_region = '${S3_REGION}';"
 
 usage() {
   # print the header above, from "Usage" to the blank line before set -e
@@ -299,25 +275,6 @@ tmp_path()    { echo "${TMP_DIR}/$(basename "$1")"; }
 # Each reads its values from the config and the AOI, writes to data/_tmp/,
 # then calls finish_vector or replace_and_log.
 
-# 01: remote GeoParquet with a bbox struct, filtered to the AOI in DuckDB
-land_duckdb_s3() {
-  local layer="$1" cfg="$2" url out tmp
-  url=$(cfg_require "$cfg" source url)
-  require_release "$url" "$cfg"
-  require_aoi_bbox "$cfg"
-  out=$(bronze_path "$cfg"); tmp=$(tmp_path "$out")
-  claim_temp "$tmp"
-  duckdb -c "$SETUP
-    COPY (
-      SELECT *
-      FROM read_parquet('${url}', hive_partitioning = true)
-      WHERE bbox.xmin > ${WEST}  AND bbox.xmax < ${EAST}
-        AND bbox.ymin > ${SOUTH} AND bbox.ymax < ${NORTH}
-      ORDER BY id
-    ) TO '${tmp}' (FORMAT parquet, COMPRESSION zstd);"
-  finish_vector "$layer" "$cfg" "$tmp" "$out"
-}
-
 # General: a ZIP with a File Geodatabase inside. The ZIP is downloaded first
 # with the download helper (some servers mishandle HTTP range requests, so
 # streaming it with /vsicurl/ can fail); source.gdb_path is the .gdb folder
@@ -439,25 +396,6 @@ land_vsizip_where() {
     -where "$where" \
     -lco COMPRESSION=ZSTD
   finish_vector "$layer" "$cfg" "$tmp" "$out"
-}
-
-# 05: Excel sheet downloaded first, filtered in DuckDB; table, no geometry
-land_xlsx() {
-  local layer="$1" cfg="$2" url sheet where xlsx out tmp
-  url=$(cfg_require "$cfg" source url)
-  sheet=$(cfg_require "$cfg" source sheet)
-  where=$(expand_aoi_tokens "$(cfg_require "$cfg" filter where)")
-  out=$(bronze_path "$cfg"); tmp=$(tmp_path "$out")
-  xlsx="${TMP_DIR}/$(basename "$url")"
-  claim_temp "$tmp"
-  download "$url" "$xlsx"
-  duckdb -c "INSTALL excel; LOAD excel;
-    COPY (
-      SELECT *
-      FROM read_xlsx('${xlsx}', sheet = '${sheet}')
-      WHERE ${where}
-    ) TO '${tmp}' (FORMAT parquet, COMPRESSION zstd);"
-  finish_vector "$layer" "$cfg" "$tmp" "$out" "$xlsx"
 }
 
 # 09, 10: USGS Water Data OGC API through GDAL's OAPIF driver, AOI as
@@ -971,10 +909,8 @@ land_vsizip_delimited() {
 # each config's notes). Echoes "<function>|<description>".
 method_for() {
   case "$1" in
-    overture_buildings)    echo "land_duckdb_s3|duckdb read_parquet over S3, AOI bbox filter" ;;
     fema_nfhl)             echo "land_fema|curl one ZIP per county, ogr2ogr each .shp, DuckDB UNION ALL" ;;
     census_tracts)         echo "land_vsizip_where|ogr2ogr /vsizip//vsicurl/, -where" ;;
-    usfs_wildfire)         echo "land_xlsx|curl xlsx to data/_tmp, duckdb read_xlsx" ;;
     tiger_counties)        echo "land_vsizip_where|ogr2ogr /vsizip//vsicurl/, -where" ;;
     usgs_gauge_locations)  echo "land_oapif|ogr2ogr OAPIF, -spat AOI, -where" ;;
     usgs_gauge_series_catalog) echo "land_oapif|ogr2ogr OAPIF, -spat AOI, -where, -nlt NONE" ;;
@@ -1007,9 +943,6 @@ run_layer() {
   cfg=$(config_for "$layer")
   [[ -n "$cfg" ]] || die "No config in $CONFIG_DIR/ has name: $layer (try: $0 list)"
   method=$(method_for "$layer")
-  if [[ "$(cfg_value "$cfg" "" tool)" == "python" && -z "$method" ]]; then
-    die "$layer ($cfg) is a Python raster pipeline. This script doesn't run it: it is left for week 9 (see the config notes), and its packages aren't installed in the environment yet."
-  fi
   [[ -n "$method" ]] || die "$layer ($cfg) has no method in this script yet. Add one to method_for."
   fn="${method%%|*}"
 
@@ -1038,63 +971,6 @@ on_exit() {
 }
 trap on_exit EXIT
 
-# ---- Overture helpers (latest, themes, describe, preview) ----
-# The release comes from config 01's URL, so it changes in one place.
-
-# Bucket and release from a URL like s3://<bucket>/release/<release>/theme=...
-url_bucket()  { local u="${1#s3://}"; echo "${u%%/*}"; }
-url_release() { local u="${1#*/release/}"; echo "${u%%/*}"; }
-
-# Release folders in the bucket, oldest first: by date, then by the
-# patch number as a number (so .10 comes after .9)
-overture_releases() {
-  "${CURL[@]}" -sS "https://${1}.s3.${S3_REGION}.amazonaws.com/?list-type=2&prefix=release/&delimiter=/" \
-    | grep -o '<Prefix>release/[^<]*/</Prefix>' \
-    | sed 's#<Prefix>release/##; s#/</Prefix>##' \
-    | sort -t. -k1,1 -k2,2n
-}
-
-# Fail clearly when the release pinned in a config is no longer on S3,
-# instead of DuckDB's "No files found". URLs without /release/ pass.
-require_release() {
-  local url="$1" cfg="$2" bucket release releases newest
-  [[ "$url" == s3://*/release/* ]] || return 0
-  bucket=$(url_bucket "$url")
-  release=$(url_release "$url")
-  releases=$(overture_releases "$bucket") || die "Could not list releases in s3://${bucket}/release/"
-  newest=$(tail -1 <<<"$releases")
-  grep -qxF "$release" <<<"$releases" \
-    || die "Overture release ${release} (pinned in ${cfg}) was removed from S3. Newest is ${newest}. Update source.url in the config; run \"$0 latest\" to see all releases."
-}
-
-overture_config() {
-  local cfg
-  cfg=$(config_for overture_buildings)
-  [[ -n "$cfg" ]] || die "No config with name: overture_buildings"
-  echo "$cfg"
-}
-
-overture_base() {
-  local cfg url
-  cfg=$(overture_config)
-  url=$(cfg_require "$cfg" source url)
-  require_release "$url" "$cfg"
-  echo "${url%%/theme=*}"
-}
-
-# Turn "theme/type" into a full Overture path; leave full paths unchanged
-resolve_source() {
-  local src="$1" base
-  if [[ "$src" == s3://* || "$src" == http*://* ]]; then
-    echo "$src"
-  elif [[ "$src" == */* ]]; then
-    base=$(overture_base)
-    echo "${base}/theme=${src%%/*}/type=${src#*/}/*"
-  else
-    die "Source must be theme/type (e.g. places/place) or a full path: $src"
-  fi
-}
-
 # ---- Main ----
 [[ $# -ge 1 ]] || usage
 [[ -f "$AOI_FILE" ]] || die "AOI file not found: $AOI_FILE (run from the repo root)"
@@ -1116,12 +992,8 @@ case "$COMMAND" in
     for cfg in "$CONFIG_DIR"/[0-9]*.yaml; do
       name=$(cfg_value "$cfg" "" name)
       method=$(method_for "$name")
-      if [[ "$(cfg_value "$cfg" "" tool)" == "python" && -z "$method" ]]; then
-        desc="python, not run by this script (week 9)"
-      else
-        desc="${method#*|}"
-        [[ -n "$desc" ]] || desc="NO METHOD in this script"
-      fi
+      desc="${method#*|}"
+      [[ -n "$desc" ]] || desc="NO METHOD in this script"
       printf '%-24s %-38s %s\n' "$name" "$cfg" "$desc"
     done
     ;;
@@ -1129,58 +1001,9 @@ case "$COMMAND" in
   all)
     for cfg in "$CONFIG_DIR"/[0-9]*.yaml; do
       name=$(cfg_value "$cfg" "" name)
-      if [[ "$(cfg_value "$cfg" "" tool)" == "python" && -z "$(method_for "$name")" ]]; then
-        echo "=== ${name}  (${cfg}): skipped, python pipeline left for week 9 ==="
-        continue
-      fi
       run_layer "$name"
     done
     echo "All layers landed. Log: $LOG_FILE"
-    ;;
-
-  latest)
-    CFG=$(overture_config)
-    URL=$(cfg_require "$CFG" source url)
-    BUCKET=$(url_bucket "$URL")
-    PINNED=$(url_release "$URL")
-    RELEASES=$(overture_releases "$BUCKET") || die "Could not list releases in s3://${BUCKET}/release/"
-    NEWEST=$(tail -1 <<<"$RELEASES")
-    echo "Releases in s3://${BUCKET}/release/ (oldest first):"
-    while read -r r; do
-      mark=""
-      if [[ "$r" == "$NEWEST" ]]; then mark="${mark}  <- newest"; fi
-      if [[ "$r" == "$PINNED" ]]; then mark="${mark}  <- pinned"; fi
-      echo "  ${r}${mark}"
-    done <<<"$RELEASES"
-    if grep -qxF "$PINNED" <<<"$RELEASES"; then
-      echo "Pinned in ${CFG}: ${PINNED} (on S3)"
-    else
-      echo "Pinned in ${CFG}: ${PINNED} (MISSING: removed from S3; newest is ${NEWEST})"
-    fi
-    ;;
-
-  themes)
-    # Each Overture file sits at release/theme=.../type=.../file.parquet,
-    # so three * levels reach the files; keep just the theme/type part.
-    BASE=$(overture_base)
-    duckdb -c "$SETUP
-      SELECT DISTINCT regexp_extract(file, 'theme=[^/]+/type=[^/]+') AS theme_type
-      FROM glob('${BASE}/*/*/*')
-      ORDER BY theme_type;"
-    ;;
-
-  describe)
-    [[ $# -eq 2 ]] || usage
-    SOURCE=$(resolve_source "$2")
-    duckdb -c "$SETUP
-      DESCRIBE SELECT * FROM read_parquet('${SOURCE}');"
-    ;;
-
-  preview)
-    [[ $# -eq 2 ]] || usage
-    SOURCE=$(resolve_source "$2")
-    duckdb -c "$SETUP
-      SELECT * FROM read_parquet('${SOURCE}') LIMIT 5;"
     ;;
 
   -h|--help|help)

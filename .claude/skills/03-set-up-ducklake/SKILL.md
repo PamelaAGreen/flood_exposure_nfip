@@ -30,8 +30,8 @@ INSTALL spatial;  LOAD spatial;
 ATTACH 'ducklake:data/catalog/groundwork.ducklake' AS lake
   (DATA_PATH 'data/lake/');
 
-CREATE TABLE lake.silver_overture_buildings AS
-  SELECT * FROM read_parquet('data/silver/silver_overture_buildings.parquet');
+CREATE TABLE lake.silver_fema_nfhl AS
+  SELECT * FROM read_parquet('data/silver/silver_fema_nfhl.parquet');
 -- one CREATE TABLE per silver file, same pattern, exact same names
 "
 ```
@@ -51,7 +51,7 @@ build artifacts your pipeline produces; the lake is the managed layer
 everything downstream reads. From now on, readers use names:
 
 ```sql
-SELECT count(*) FROM lake.silver_overture_buildings;
+SELECT count(*) FROM lake.silver_fema_nfhl;
 ```
 
 ## Verify block

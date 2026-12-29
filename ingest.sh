@@ -28,11 +28,10 @@
 #   scripts/01_ingest_bronze.sh usace_nsi_structures
 #   scripts/01_ingest_bronze.sh mrlc_land_cover
 #   scripts/01_ingest_bronze.sh usgs_wbd_huc12
-# Configs 07 and 08 (Python rasters) are not run by 01_ingest_bronze.sh.
 set -e
 cd "$(dirname "$0")"
 
-LAYERS="overture_buildings fema_nfhl census_tracts usfs_wildfire tiger_counties usgs_gauge_locations usgs_gauge_series_catalog usgs_gauge_daily nfip_claims nfip_policies storm_events_details storm_events_locations nws_gauges usgs_episode_levels noaa_episode_levels"
+LAYERS="fema_nfhl census_tracts tiger_counties usgs_gauge_locations usgs_gauge_series_catalog usgs_gauge_daily nfip_claims nfip_policies storm_events_details storm_events_locations nws_gauges usgs_episode_levels noaa_episode_levels"
 RETRIES=2
 RETRY_WAIT="${INGEST_RETRY_WAIT:-1500}"   # seconds; 1500 = 25 minutes (override only to test)
 

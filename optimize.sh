@@ -12,11 +12,10 @@
 #   scripts/02_optimize_silver.sh --force --if-changed gnis_places
 #   scripts/02_optimize_silver.sh --force --if-changed usgs_peaks
 #   scripts/02_optimize_silver.sh --force --if-changed noaa_tide_stations
-# usfs_wildfire and usgs_gauge_series_catalog are tables with no silver layer.
+# usgs_gauge_series_catalog is a table with no silver layer.
 set -e
 cd "$(dirname "$0")"
 
-scripts/02_optimize_silver.sh --force --if-changed overture_buildings
 scripts/02_optimize_silver.sh --force --if-changed fema_nfhl
 scripts/02_optimize_silver.sh --force --if-changed census_tracts
 scripts/02_optimize_silver.sh --force --if-changed tiger_counties

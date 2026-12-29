@@ -3,7 +3,7 @@
 The decisions, in order, with starting values. No hard rules exist; these are tested starting points. Adjust for your data and prove changes with numbers.
 
 * **Sorting:** sort rows spatially, likely using a Hilbert curve (or another space-filling method). This is the highest-leverage decision on the card.
-  * Pre-sorted sources (e.g. Overture) won't shrink much; the gain is query speed and even row groups. Tested on Overture buildings: same size, ~47x faster windowed query.
+  * Pre-sorted sources won't shrink much; the gain is query speed and even row groups. Tested on a pre-sorted building layer: same size, ~47x faster windowed query.
 * **Ordering:** Parquet compresses away repetition between neighboring values, so ordered data cuts total file size, not just scan time.
 * **Partitioning:** usually spatial is optimal across a whole dataset, but date or another field can be right too. Single metro: don't partition at all — sort and stop.
 * **Compression:** ZSTD is good for most everything. Snappy is good for pure read-based analytics.
