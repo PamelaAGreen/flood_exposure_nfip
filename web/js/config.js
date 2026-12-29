@@ -681,7 +681,7 @@ const CONFIG = {
       ] },
       { heading: 'Limits', blocks: [
         'These are screening-level estimates, not a detailed risk assessment. Data should be read for the town/city totals, not single buildings. Building values are modeled, are not representative of market values, and tend to run low; population is modeled from census blocks and leaves out visitors and people outdoors; mobile homes may be undercounted. Flood zones are regulatory maps, not a forecast of any one storm, and a building outside the flood bands can still flood. Insurance counts do not measure who is protected.',
-        '[Limits of the data, in full](https://github.com/PamelaAGreen/natural_hazard_pipeline/blob/main/08_spatial_joins/README.md#limits-of-the-data)',
+        '[Limits of the data, in full](https://github.com/PamelaAGreen/flood_exposure_nfip/blob/main/08_spatial_joins/README.md#limits-of-the-data)',
       ] },
       { heading: 'Data sources', id: 'data-sources', blocks: [
         { ul: [
@@ -700,7 +700,7 @@ const CONFIG = {
         'All data are downloaded, processed and exported by the pipeline code. Sources that change often are checked nightly; sources published as occasional releases (National Structure Inventory, USA Structures, Census boundaries) are re-run when a new release is published. Map data files are exported after the pipeline’s checks pass, so they can be slightly older than the sources.',
       ] },
       { heading: 'Credits', blocks: [
-        'Built by Pamela Green with Claude Code (Anthropic) as an AI coding assistant. [Source code on GitHub](https://github.com/PamelaAGreen/natural_hazard_pipeline)',
+        'Built by Pamela Green with Claude Code (Anthropic) as an AI coding assistant. [Source code on GitHub](https://github.com/PamelaAGreen/flood_exposure_nfip)',
         'Pipeline techniques learned while working through the exercises in [Matt Forrest’s SpatialLab](https://forrest.nyc/go/spatial-lab/).',
       ] },
     ],

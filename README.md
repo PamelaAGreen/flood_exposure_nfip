@@ -1,8 +1,8 @@
-# natural_hazard_pipeline
+# flood_exposure_nfip
 
-A spatial data pipeline for natural hazard analysis in a user-defined area
-of interest: one state or a list of counties within one state, set in
-`configs/_aoi.yaml`.
+A spatial data pipeline for flood exposure and NFIP flood insurance analysis in
+a user-defined area of interest: one state or a list of counties within one
+state, set in `configs/_aoi.yaml`.
 The first area is Rhode Island. It downloads public data every night, turns
 it into analysis-ready GeoParquet, catalogs it in a versioned data lake, and
 refuses to update the lake when the data breaks its promises.
@@ -17,7 +17,7 @@ The pipeline is built two ways side by side:
 Use whichever suits you. Both read the same configs and write the same
 files.
 
-**The live map:** <https://pamelaagreen.github.io/natural_hazard_pipeline/>
+**The live map:** <https://pamelaagreen.github.io/flood_exposure_nfip/>
 (a static web map of Rhode Island flood exposure and flood insurance by town, built in step 10).
 
 Built while working through [Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/).
@@ -87,7 +87,7 @@ prompts, in order). Start there for the details.
 ## Repo layout
 
 ```
-natural_hazard_pipeline/
+flood_exposure_nfip/
 ├── README.md                  ← this file
 ├── CLAUDE.md                  ← rules Claude Code loads in every session
 ├── rules/                     ← the rules CLAUDE.md imports

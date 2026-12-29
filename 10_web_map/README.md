@@ -431,7 +431,7 @@ for drawing the edge of the area, not for measuring.
 
 ## Results
 
-**The live map:** <https://pamelaagreen.github.io/natural_hazard_pipeline/>
+**The live map:** <https://pamelaagreen.github.io/flood_exposure_nfip/>
 
 **NSI points undercount flood exposure.** For matched buildings (those with at
 least one NSI point), the band by outline against the band by point:
