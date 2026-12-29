@@ -7,10 +7,10 @@ Format: `box → stated why`, recorded verbatim.
 
 ## Sources
 - Area of interest: Rhode Island, all five counties, set once in configs/_aoi.yaml.
-- Six external public sources (FEMA NFHL as one ZIP per AOI county, Census TIGER tracts and counties, USGS Water Data OGC API for stream, tidal and coastal gauges, USACE National Structure Inventory, USGS WBD HUC12, MRLC Annual NLCD) → "all external, all public, none produced by me". "Nothing is edited or collected by me; I only produce the derived layers (silver and the lake)."
+- Eight external public sources (Overture Maps buildings, FEMA NFHL as one ZIP per AOI county, Census TIGER tracts and counties, USFS Wildfire Risk to Communities, USGS Water Data OGC API for stream, tidal and coastal gauges, USACE National Structure Inventory, USGS WBD HUC12, MRLC Annual NLCD) → "all external, all public, none produced by me". "Nothing is edited or collected by me; I only produce the derived layers (silver and the lake)."
 - Run by hand, not in the nightly-ri flow: USGS WBD HUC12 (the service often returns 504s), plus the USACE NSI structures and MRLC land cover (they change rarely).
-
-- Update 2026-12-29 → Four unused sources (configs 01, 05, 07 and 08) are removed, and taken out of the lists and counts above. The gate covers twenty-one silver tables. Transform 10's phantom check now uses USA Structures.
+- Matt's raster examples (configs 07 and 08) → in the repo but not run.
+- Update 2026-12-29 → The Overture, wildfire, Landsat and nClimGrid sources were removed.
 
 ## Workloads
 - Nightly build → analytical: "Batch jobs that read and rewrite whole tables; nothing touches single records."
@@ -23,10 +23,10 @@ Format: `box → stated why`, recorded verbatim.
 ## Lake
 - Bronze (data/bronze/) → one bronze_<layer>.parquet per source in its native CRS, plus the land cover raster. "Landed raw by scripts/01_ingest_bronze.sh."
 - Silver (data/silver/) → one silver_<layer>.parquet per layer, built by scripts/02_optimize_silver.sh: EPSG:4326, geometry repaired, Hilbert sorted, with a bbox column.
-- DuckLake catalog (data/catalog/groundwork.ducklake, data in data/lake/) → seven tables: lake.silver_fema_nfhl, lake.silver_census_tracts, lake.silver_tiger_counties, lake.silver_usgs_gauge_locations, lake.silver_usgs_gauge_daily, lake.silver_usace_nsi_structures, lake.silver_usgs_wbd_huc12.
+- DuckLake catalog (data/catalog/groundwork.ducklake, data in data/lake/) → eight tables: lake.silver_overture_buildings, lake.silver_fema_nfhl, lake.silver_census_tracts, lake.silver_tiger_counties, lake.silver_usgs_gauge_locations, lake.silver_usgs_gauge_daily, lake.silver_usace_nsi_structures, lake.silver_usgs_wbd_huc12.
 - Gold → "none yet. No pre-built answers exist; that comes in later weeks."
 - Update 2026-11-10 → Gold: two derived tables now exist, lake.structures_master and lake.huc12_summary, built by transform.sh (steps 07 and 08).
-- Update 2026-11-10 → DuckLake catalog: nine tables, the seven lake.silver_* tables above plus the two derived tables.
+- Update 2026-11-10 → DuckLake catalog: ten tables, the eight lake.silver_* tables above plus the two derived tables.
 
 ## Engines
 - Nightly build, the nightly-ri flow in Prefect at 2 AM → "it was the course's second rung after cron, and it gives retries, run history and a dashboard, so a failed night is visible."
@@ -66,7 +66,8 @@ Date: 2026-12-23
 State: current (step 10, the static web map)
 
 - Static tiles on GitHub Pages → "No server to run or pay for: GitHub Pages hosts the files for free and the browser reads only the parts of each PMTiles file it needs. The data changes in batches, so pre-built tiles are enough, and anyone can open the map from one public link or publish their own copy the same way."
-- Exports by hand → "A new tile file changes the public map, so I check the export's report and approve it before it's committed and published. A bad night, like a source's pinned release being removed, should never reach the live map automatically, and the sources change rarely anyway."
+- Exports by hand → "A new tile file changes the public map, so I check the export's report and approve it before it's committed and published. A bad night, like the Overture release removal, should never reach the live map automatically, and the sources change rarely anyway."
+- USA Structures for building outlines → "Overture was missing buildings in some Providence County tracts: in the worst, 72.2% of the NSI points had no Overture building within 20 m, which I found by checking the map on the ground. USA Structures, from FEMA and Oak Ridge National Laboratory, leaves 3,504 of 360,549 NSI points (1.0%) with no building within 20 m, so it covers 99% of them, and it is made for hazard work."
 - **Building outlines: USA Structures, not Overture (2026-12-23).** Of 360,549 NSI points in the AOI, Overture had no building within 20 m of 8,782 (2.4%); USA Structures, 3,504 (1.0%). In 11 Providence County tracts Overture missed more than 25%, 72.2% in the worst; across those 11, USA Structures misses 1.0%. Comparison prompts and results: commit f789f62, `10_web_map/`.
 - Where it is written down → the web layers, the decisions and the numbers are in [`10_web_map/README.md`](../10_web_map/README.md).
 
@@ -76,7 +77,7 @@ Date: 2026-11-05
 
 1. Silent staleness → "There are no alerts by choice; the morning check is the alert, so if I skip it the lake can go stale for days without anyone knowing."
 2. Unlisted columns → "A column the contract doesn't list is not checked. The change passes the gate, the refresh puts it into the lake, and nothing fails until a query that uses the old name breaks. [...] That's the trade of a short required_columns list: I only guard the columns I depend on."
-3. Large releases at 10x → "The disk goes first." "A night with a big change, such as a new release of the largest source at 10x, could run for hours."
+3. Large releases at 10x → "The disk goes first." "A night with a big change, such as a new Overture release at 10x, could run for hours."
 4. Overlapping runs → "My protection is a habit: no manual rebuilds near 2 AM, and close the UI before going to bed. As the only user, I accept that."
 5. Provenance after 30 days → "After 30 days I can't reproduce the inputs: the snapshots have expired, and FEMA replaces old files at the source, so the old vintage can't be downloaded again. [...] That's a real gap for a model. When the model exists, its inputs need to be saved with it, not left to the 30-day window. For now I accept the risk."
 
