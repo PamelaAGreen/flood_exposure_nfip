@@ -15,26 +15,33 @@ prod — even here, even solo.
 
 ## Steps
 
-1. Copy the transform being changed, point its output at the dev name:
-   `CREATE OR REPLACE TABLE lake.dev_parcels_master AS ...`
-   Everything else identical. Run it.
-2. Compare dev against prod, and make the diff EXPLAINABLE, not just
-   visible:
-   ```sql
-   SELECT
-     (SELECT count(*) FROM lake.parcels_master)      AS prod_rows,
-     (SELECT count(*) FROM lake.dev_parcels_master)  AS dev_rows;
-   -- plus: columns added/removed (DESCRIBE both), and a spot-check of
-   -- rows that changed, with the reason the change intends
+`scripts/dev_transform.sh` does the building, comparing and dropping.
+
+1. Save the changed transform as a copy OUTSIDE `transform/`, for example
+   `data/_tmp/76_outline_notes.sql`: the nightly run executes every
+   `transform/NN_*.sql`. Keep its `CREATE OR REPLACE TABLE lake.<name>`
+   line as it is; the script redirects it to `lake.dev_<name>`.
+2. Show the command, then run it:
+   ```bash
+   scripts/dev_transform.sh data/_tmp/76_outline_notes.sql
    ```
-3. The user reads the diff and says one of two words:
-   - "promote": the real transform file gets the change, runs once,
-     and the dev table is dropped
-   - "discard": drop the dev table, the file never changes
-4. Either way: `DROP TABLE lake.dev_parcels_master;` — sandboxes are
-   disposable BY DEFINITION. A dev table older than a day is litter;
-   if any dev_* tables exist at the start of this skill, list them and
-   ask before anything else.
+   It reports row counts, columns added, removed or changed in type, rows
+   found on one side only, and examples, then drops the dev table. Add
+   `--keep` only if the user wants to query it. It refuses to run for a
+   transform whose table does not exist yet: a new transform has nothing
+   to compare with (use 07-add-a-transform).
+3. Make the diff EXPLAINABLE, not just visible: say which edit causes each
+   difference. For one you cannot explain, run the unedited transform
+   through the script: differences there mean the inputs are newer than the
+   real table, or the transform does not give the same result twice.
+4. The user reads the diff and says one of two words:
+   - "promote": the real transform file gets the change and `./transform.sh`
+     runs once
+   - "discard": the real file never changes
+5. Either way, no dev table stays behind: drop a kept one with
+   `DROP TABLE lake.dev_<name>;`. A dev table older than a day is litter; if
+   any dev_* tables exist at the start of this skill, list them and ask
+   before anything else.
 
 ## Why this counts as dev/prod
 

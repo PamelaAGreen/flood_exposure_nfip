@@ -216,6 +216,10 @@ one lands.
 | Nightly check | `04-check-last-night` |
 | Web map | `10-export-web-layers` |
 
+`07-dev-sandbox` runs `scripts/dev_transform.sh <transform.sql> [--keep]`,
+which also works by hand: it compares a changed transform with the live
+table without touching it.
+
 **Occasionally:** `03-time-travel` (snapshots and rollback),
 `06-draw-the-architecture`, `07-make-it-idempotent`, and for rasters
 `02-write-optimal-cog`, `02-write-optimal-zarr` and
