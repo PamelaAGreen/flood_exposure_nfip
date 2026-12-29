@@ -355,7 +355,7 @@ const CONFIG = {
     { id: 'dcount', group: 'exposure', kind: 'band',
       label: 'People by day (total)',
       columnTemplate: 'people_day_{band}', format: 'int', method: 'quantile', zeroIsNone: true,
-      note: 'Number of people in structures within the flood zone at 2 PM, including people at places of work, shops, schools, etc. (NSI estimate). A count follows the size of the {unit}.' },
+      note: 'Number of people in the {unit}, in structures within the flood zone at 2 PM, including people at places of work, shops, schools, etc. (NSI estimate). A count follows the size of the {unit}.' },
     { id: 'dshare', group: 'exposure', kind: 'band',
       label: 'People by day (%)',
       columnTemplate: 'people_day_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
