@@ -256,17 +256,27 @@ const CONFIG = {
     // claims_paid_since_zero is true, else nothing
     zeroFrom: 'Every record from {year} on is zero{claims}. ',
     claimsPaid: ' although claims were paid',
+    // {damage_zero_clause} in About: the same fact inside a sentence
+    zeroClause: 'every record from {year} on is zero{claims}, ',
     loadFailed: 'The Storm Events figures did not load',
   },
 
   // The gauge figures the "?" and About quote (transform 74): {gauge_sparse} and
   // {gauge_nos}, each a sentence built from the file
+  // {no_total} in About: the share of claims in no total, from the file
+  nfipNotes: {
+    url: 'data/nfip_notes.json',
+    noTotal: ' (about {pct} percent of claims)',
+    underOne: ' (under 1 percent of claims)',
+    loadFailed: 'The claims note did not load',
+  },
+
   gaugeNotes: {
     url: 'data/gauge_notes.json',
     sparse: 'Some gauges ({place} before {year}, for example) often have no record for an episode. ',
     sparsePlain: 'Some gauges often have no record for an episode. ',
     // left out where the file's nos_date is null
-    nos: ' NOAA’s National Ocean Service thresholds are lower and would rate some coastal floods higher: on {date}, {nos} rather than {nws}.',
+    nos: ' NOAA’s own coastal thresholds are lower than the National Weather Service’s and would rate some floods higher: on {date}, {nos} rather than {nws}.',
     loadFailed: 'The gauge notes did not load',
   },
 
@@ -571,69 +581,113 @@ const CONFIG = {
   },
 
 
-  // About dialog. Each section has a heading, paragraphs (strings) and
-  // optionally links: [{ label, url }] shown as a list under the paragraphs.
-  // {ref_date}, {first_date} and {since_year} are replaced by the dates in the
-  // not-assigned file. A section with perCounty also lists one line for each
-  // county row of that file ({name}, {claims_all}, {paid_all}, {policies_first},
-  // {policies_ref}).
+  // About dialog. Each section has a heading and a list of blocks, drawn in
+  // order: a string is a paragraph; { sub } a subheading; { ul } and { ol }
+  // lists, whose items are strings or { id, text } (an id can be jumped to);
+  // { perCounty } one line for each county row of the not-assigned file
+  // ({name}, {claims_all}, {paid_all}, {policies_first}, {policies_ref}).
+  // In any string, **words** are bold, [label](https://…) opens a link in a new
+  // tab and [label](#id) jumps to that section or item of the dialog.
+  // {…} values come from the data files (see tokens() in app.js).
   about: {
     button: 'About',
     title: 'About this map',
     closeText: '×',
     closeLabel: 'Close the About panel',
     sections: [
-      { heading: 'What it shows', paragraphs: [
-        'How many buildings, how much structure value and how many people are in each flood zone, {unit} by {unit} (Census county subdivisions), beside how many NFIP flood insurance policies are in force and what flood claims have paid. Click a {unit}, or pick one from the ranked list, to see its numbers.',
-        'The code behind it works for any area of interest: the area is set in one configuration file, and Rhode Island is the worked example shown here.',
+      { heading: 'What does this map show?', blocks: [
+        '**How does flood insurance compare with flood exposure?**',
+        'For each town and city, the map shows how many buildings, people and dollars of building value sit in FEMA flood zones, and how that compares with flood insurance: how many National Flood Insurance Program (NFIP) policies are in force and what flood claims have paid. A timeline under the map shows claims and policies year by year, with the flood events and river and tide levels behind them.',
+        'Rhode Island is the example shown here. The code behind the map works for any state or group of counties.',
       ] },
-      { heading: 'How to read the map', paragraphs: [
-        'The three flood bands. 100-year is the FEMA special flood hazard area (a 1 percent chance of flooding in any year). Additional risk means buildings outside the 100-year flood zone that fall in the 500-year flood zone (the 0.2 percent annual chance zone, including areas protected by levees). 500-year is the two together.',
-        'Colors. Choose what to color by under Measure. The default is each {unit}’s share of its own buildings, so a large one and a small one can be compared; the total measures follow the size of the {unit} and show where the most buildings or people are. People are shown at night and by day; the daytime figures count people at work and school too, so a {unit}’s two shares can differ a lot. The fill fades out as you zoom in and is gone by zoom 14, leaving the outlines so the buildings and imagery show; zoom out to see it. The three flood bands share one color scale, with breaks taken from the 500-year values, so the same color means the same amount in all three. The insurance and claims measures do not depend on the flood band.',
-        'Hatched {units} have no value for the measure shown: fewer than 50 buildings in the 100-year zone for the policy ratio, and fewer than 50 policies at the start for the change in policies. The counts are always in the {unit} details.',
-        'Policies per 100 buildings. A policy is an insured unit, not a building: a condominium building can hold many, some policies cover only contents, and some cover commercial buildings. So a ratio of 100 or more means many policies per building, not full coverage. It is not the share of buildings or households insured, and no count of uninsured buildings or people is given. A policy’s zone is the zone it was rated in, not today’s map.',
-        '{Unit} numbers are estimates. The flood insurance data have no street addresses. Policies and claims are located by census block group, and each is split across the {units} of its census tract by where the tract’s buildings are. So {unit} figures can be fractional (shown rounded) and are not exact counts.',
-        'Buildings and NSI points. Building outlines (shown when zoomed in to a neighborhood) are colored by the flood band of the outline, using FEMA’s rule: a building is in a flood zone if any part of it touches the zone, however small the overlap. The {unit} numbers count buildings the same way, so they match the outlines. Value and people come from the NSI points linked to those buildings. NSI points mark one spot for each structure (those in a flood band show from the whole-area view until the outlines appear; those outside both appear only when zoomed in further), usually inside its building, so a building that only touches a zone at a corner is outside by its point. Grey outlines have no NSI point: they are counted as buildings but add no value or people.',
+      { heading: 'How to use the map', blocks: [
+        { ol: [
+          '**Choose a flood band** under Selection: 100-year, 500-year or Additional risk (see below).',
+          '**Choose a measure** to color the towns and cities by, such as the share of buildings in the flood band, or claims paid per building.',
+          '**Read the colors.** Darker means more. Towns and cities with grey hatching have too few buildings or policies for that measure to be meaningful; their counts are still in the town/city details. The colors fade out as you zoom in, so the buildings show underneath.',
+          '**Compare towns and cities** in the ranked list, which orders them by the measure you chose. Click a name, or a town/city on the map, to zoom to it and open its details.',
+          '**Read the details** for a selected town/city: three tabs for flood exposure, insurance and claims.',
+          '**Look at the timeline** under the map for the whole state, or for the town/city you selected. Point at a year to see its flood events; click to pin it.',
+          '**Zoom in** to see individual buildings, colored by flood band.',
+        ] },
       ] },
-      { heading: 'Flood insurance and claims', paragraphs: [
-        'Source: FEMA, OpenFEMA NFIP Redacted Policies and Redacted Claims (v3), for the area’s state. This product uses the Federal Emergency Management Agency’s OpenFEMA API, but is not endorsed by FEMA. Policies in force are policy terms in effect on a date: effective on or before it, ending after it, and not cancelled by it, counted by the number of policies each term stands for. The latest date shown is {ref_date}, the last month-end the policy file covers (FEMA’s file runs about six weeks behind). The first date is {first_date}, the first year-end with a full year of earlier terms behind it; it may be low by about 1 percent.',
-        'Claims are all claims filed with a loss in the years shown, including those that paid nothing. Dollars are as paid, in the year of the claim, not adjusted for inflation, so years are not comparable. “Since” means since {since_year}. Latitude and longitude in the claims file are rounded to 0.1 degree, so claims cannot be placed from them.',
-        'Timeline. The chart under the map shows, year by year, claims paid (bars, left axis) and policies in force (line, right axis) for the whole area, or for the {unit} you select. Claims are counted in the year of the loss. Policy counts start at {first_date}; the last point is at {ref_date}, so it may be a part year. The two axes have separate scales, and one storm can dominate a year.',
+      { heading: 'The three flood bands', blocks: [
+        'All three come from FEMA’s flood maps ([see Data sources](#data-sources)).',
+        { ul: [
+          '**100-year:** FEMA’s special flood hazard area, with a 1 percent chance of flooding in any year. Owners with a federally backed mortgage here are required to carry flood insurance.',
+          '**500-year:** areas with a 0.2 percent chance of flooding in any year, including the 100-year zone and areas protected by levees.',
+          '**Additional risk:** buildings outside the 100-year flood zone that fall in the 500-year flood zone. Flood insurance is available here but not required, so these buildings are often uninsured.',
+        ] },
       ] },
-      { heading: 'Storm Events', paragraphs: [
-        'Source: NOAA National Centers for Environmental Information, Storm Events Database: Flash Flood, Flood, Coastal Flood, Storm Surge/Tide and Debris Flow records since 1996, grouped into NOAA’s storm episodes. The ticks under the timeline show them, and pointing at a year lists them with the NFIP claims dated from 1 day before to 2 days after. A match by date does not show that the episode caused the claim.',
-        'Placement. A county-based event goes to every {unit} holding one of its location points (or the nearest within 500 m). Without points, it goes to the {unit} its place name means, using {unit} names, USGS GNIS populated places and a short hand list; this is less precise. A zone-based event, inland or coastal, goes to every {unit} with more than 5 percent of its area in the National Weather Service forecast zone. Events that fit no {unit} count for the whole area only.',
-        'Name check. Where a record has both a reported place and location points, the two fall in the same {unit} about {name_agree_pct} percent of the time, and {name_near_agree_pct} percent when the point is within half a mile of the named place. This measures whether the record agrees with itself, not whether it is right.',
-        'Damage. NOAA’s damage estimates are not shown. {damage_missing_pct} percent of the flood records here have none. {damage_zero}Large figures can be county totals attached to one village.',
+      { heading: 'Measures', blocks: [
+        { sub: 'Flood exposure' },
+        'Sources: [National Structure Inventory](#src-nsi) and [USA Structures](#src-outlines). These follow the flood band you chose.',
+        { ul: [
+          '**Buildings:** the number of buildings in the flood band, and their share of all buildings in the town/city.',
+          '**People at night and by day:** the number of people in those buildings, and their share of the town/city. The daytime figures count people at work, shops and schools, so a town/city’s day and night figures can differ a lot.',
+        ] },
+        'Shares let a small town and a large city be compared fairly. Totals show where the most buildings or people are.',
+        { sub: 'Flood insurance and claims' },
+        'Source: [OpenFEMA](#src-openfema). These don’t depend on the flood band.',
+        { ul: [
+          '**NFIP policies per 100 buildings in the 100-year zone.** A policy is an insured unit, not a building: a condominium building can hold many policies, some policies cover only contents, and some cover businesses. So 100 or more means many policies per building, not that every building is insured. It isn’t the share of buildings or households insured.',
+          '**Change in policies in force,** from {first_date} to the latest date the data covers, {ref_date}. A policy is in force on a date if it has started, hasn’t ended and hasn’t been cancelled. FEMA’s policy file runs about six weeks behind.',
+          '**Claims paid per building since {since_year}.** All claims with a loss in those years, in dollars as paid at the time, not adjusted for inflation.',
+        ] },
       ] },
-      { heading: 'River and tide gauges', paragraphs: [
-        'Sources: river levels from the US Geological Survey (USGS), flood stages and historic crests from the National Weather Service, and tide levels and coastal flood thresholds from NOAA. For each flood episode, the level at a gauge is the highest of its readings, annual peak and NWS crests from 1 day before to 3 days after. River levels are gage height; tide levels are feet above mean lower low water. Only gauges inside the area, with a flood stage, are shown.',
-        'Flood stages are today’s, so a past flood is rated by current standards.{gauge_nos}',
+      { heading: 'Town/city details', blocks: [
+        'Selecting a town or city opens its details in place of the ranked list, with its total buildings and building value under the name.',
+        { ul: [
+          '**Exposure:** buildings, homes (residential only), building value and people in each flood band, with each as a share of the town/city. The column for the band shown on the map is shaded.',
+          '**Insurance:** policies in force now, how many are rated in the 100-year zone, policies per 100 buildings, and the change since {since_year}.',
+          '**Claims:** claims and dollars paid over all years and since {since_year}, and the year with the largest payout.',
+        ] },
+        '**Insurance and claims figures are estimates.** FEMA’s insurance records have no street addresses, only a census block group. Each record is shared across the towns/cities of its census tract in proportion to where the tract’s buildings are. So these figures can include fractions, and they aren’t exact counts. The building, value and people figures come straight from the buildings themselves.',
       ] },
-      { heading: 'Not placed in a {unit}', paragraphs: [
-        'Some policies and claims have a county but not a census tract that could be split across {units} (older tract codes, or no block group). They are not spread across {units}: they are counted for the county only, and have no shape on the map. Records with no county at all, or in a county outside the area, are in no total (about 1 percent of the claims in Rhode Island).',
-      ], perCounty: '{name}, not assigned to a {unit}: {claims_all}, {paid_all} paid (all years); {policies_first} on {first_date}, {policies_ref} on {ref_date}.' },
-      { heading: 'Data and vintages', paragraphs: [
-        'Structures, value and population: USACE National Structure Inventory (NSI), 2026 release. Value is a modeled depreciated replacement cost without land, not an assessed or market value. Population is a modeled estimate for 2 AM (night) and 2 PM (day), split into under 65 and aged 65 and over; the map shows both.',
-        'Building outlines: USA Structures (FEMA and Oak Ridge National Laboratory), CC BY 4.0. In Rhode Island about 79 percent are mapped from 2025 imagery, and the rest from older imagery, mostly 2011 and 2019, so newer buildings may be missing. Outlines are approximate and can be offset by a few metres from the imagery. Each NSI point is linked to the outline that contains it or, failing that, the nearest one within 20 metres.',
-        'Flood zones: FEMA National Flood Hazard Layer, as published when the data was last pulled.',
-        '{Units}: US Census Bureau cartographic boundary county subdivisions. They are generalized and clipped to the shoreline, so they are for drawing and for assigning buildings, not for measuring.',
-        'USGS Imagery (under Basemap): USGS Imagery Only from The National Map, built from USDA and USGS orthoimagery. Image dates and detail vary by place. It is shown up to zoom 16, the most detail the service has; beyond that it fades out and the OpenFreeMap Liberty map shows instead.',
-        'Basemap: OpenFreeMap, OpenMapTiles and OpenStreetMap. The street map is the light OpenFreeMap Positron style when zoomed out; detailed streets (OpenFreeMap Liberty, the same OpenStreetMap data drawn in more detail) appear when zoomed in to a {unit}, and can be turned on or off at any scale. Some sources refresh nightly and others by hand (NSI, USA Structures), and these web layers are exported by hand, so they can be older than the sources.',
+      { heading: 'The timeline', blocks: [
+        'The chart shows, for the whole state or the selected town/city:',
+        { ul: [
+          '**Claims paid** (bars, left axis), counted in the year of the loss.',
+          '**Policies in force** (line, right axis), from {first_date}. The last point may be part of a year.',
+        ] },
+        'The two axes have separate scales, so where the line crosses a bar means nothing. One storm can dominate a year.',
+        '**Flood events.** The ticks under the chart are flood events recorded by NOAA since 1996: inland floods in one row and coastal floods in the other. A solid tick was located in the selected town/city, an outlined one covers its whole forecast zone, and a small grey one means claims were paid but no event was recorded there. Pointing at a year lists its events with the NFIP claims dated from 1 day before to 2 days after each. A match by date doesn’t prove the event caused the claim.',
+        '**River and tide gauges.** Each event also shows how high the rivers and tides got, as National Weather Service flood categories: minor, moderate or major. “Major at 6 of 9” means 6 of the 9 river gauges with readings for those dates reached major flood stage. A category applies at the gauge, not across the town/city. Some gauges have no record for older events. Flood stages are today’s, so past floods are rated by current standards.',
       ] },
-      { heading: 'Limits', paragraphs: [
-        'These are screening-level estimates, not a vetted risk assessment. The NSI is meant for screening and regional analysis, so read the {unit} totals rather than single structures. Values are not market values and tend to run low, population is modeled from census blocks and leaves out visitors and people outdoors, and mobile homes may be undercounted. Flood zones are regulatory maps, not a forecast of any one storm, and a structure outside the flood bands can still flood. Insurance counts are not a measure of who is protected.',
-      ], links: [
-        { label: 'Limits of the data, in full (08_spatial_joins/README.md on GitHub)',
-          url: 'https://github.com/PamelaAGreen/natural_hazard_pipeline/blob/main/08_spatial_joins/README.md#limits-of-the-data' },
+      { heading: 'How the numbers are made', blocks: [
+        '**Buildings.** Building outlines come from USA Structures. A building counts as in a flood band if any part of it touches the zone, which is FEMA’s rule. The map colors the outlines by the same rule, so the counts in the details match what you see when zoomed in.',
+        '**Value and people.** These come from the National Structure Inventory (NSI), which gives each building a point with a modeled value and population. Value is the depreciated cost of replacing the structure, not counting land. It isn’t the market value or the full cost to rebuild, and it tends to run low. Population is modeled for 2 AM and 2 PM. Each NSI point is linked to the building outline it falls in, or the nearest within 20 meters. Grey outlines have no NSI point: they count as buildings but add no value or people.',
+        '**Flood events.** NOAA records inland floods with map points or a place name, and coastal floods by National Weather Service forecast zone. Events with points go to every town/city holding one; events with only a place name go to that town/city; zone events go to every town/city in the zone. Where a record has both a place name and points, the two agree on the town/city about {name_agree_pct} percent of the time, and {name_near_agree_pct} percent when the point is within half a mile of the named place.',
+        'NOAA’s damage estimates aren’t shown: {damage_missing_pct} percent of the flood records have none, {damage_zero_clause}and large figures can be county totals attached to one place.',
+        '**Gauges.** For each event, a gauge’s level is the highest of its readings, its annual peak and any National Weather Service crest from 1 day before to 3 days after. Only gauges inside the state with a flood stage are used.{gauge_nos}',
       ] },
-      { heading: 'Credits', paragraphs: [
-        'By Pamela Green.',
-        'Pipeline techniques learned while working through the exercises in Matt Forrest’s SpatialLab (Modern GIS) course; skills taken from it are credited in the repo.',
-        'Built by Pamela Green with Claude Code (Anthropic) as an AI coding assistant.',
-      ], links: [
-        { label: 'Matt Forrest’s SpatialLab', url: 'https://forrest.nyc/go/spatial-lab/' },
-        { label: 'Source code on GitHub', url: 'https://github.com/PamelaAGreen/natural_hazard_pipeline' },
+      { heading: 'Records not placed in a {unit}', blocks: [
+        'Some policies and claims have a county but no usable census tract (older tract codes, or none recorded). They are counted for their county only and have no shape on the map. Records with no county at all, or outside the state, aren’t in any total{no_total}.',
+        { perCounty: '{name}, not assigned to a {unit}: {claims_all}, {paid_all} paid (all years); {policies_first} on {first_date}, {policies_ref} on {ref_date}.' },
+      ] },
+      { heading: 'Limits', blocks: [
+        'These are screening-level estimates, not a detailed risk assessment. Read the town/city totals rather than single buildings. Values are modeled and tend to run low; population is modeled from census blocks and leaves out visitors and people outdoors; mobile homes may be undercounted. Flood zones are regulatory maps, not a forecast of any one storm, and a building outside every flood band can still flood. Insurance counts don’t measure who is protected.',
+        '[Limits of the data, in full](https://github.com/PamelaAGreen/natural_hazard_pipeline/blob/main/08_spatial_joins/README.md#limits-of-the-data)',
+      ] },
+      { heading: 'Data sources', id: 'data-sources', blocks: [
+        { ul: [
+          { id: 'src-nsi', text: '**Buildings, value and people:** [USACE National Structure Inventory](https://www.hec.usace.army.mil/confluence/nsi), 2026 release.' },
+          { id: 'src-outlines', text: '**Building outlines:** [USA Structures](https://gis-fema.hub.arcgis.com/pages/usa-structures) (FEMA and Oak Ridge National Laboratory), CC BY 4.0. In Rhode Island about 79 percent are mapped from 2025 imagery and the rest from older imagery, so newer buildings may be missing. Outlines can be offset a few meters from the imagery.' },
+          '**Flood zones:** [FEMA National Flood Hazard Layer](https://www.fema.gov/flood-maps/national-flood-hazard-layer).',
+          { id: 'src-openfema', text: '**Flood insurance policies and claims:** [OpenFEMA](https://www.fema.gov/about/openfema/data-sets) NFIP Redacted Policies and Redacted Claims (v3). This product uses the Federal Emergency Management Agency’s OpenFEMA API, but is not endorsed by FEMA.' },
+          '**Flood events:** [NOAA Storm Events Database](https://www.ncei.noaa.gov/access/storm-events-database/) (National Centers for Environmental Information), flood records since 1996.',
+          '**River flood stages and crests:** [National Weather Service, National Water Prediction Service](https://water.noaa.gov).',
+          '**River levels:** [USGS Water Data](https://api.waterdata.usgs.gov).',
+          '**Tide levels and coastal flood thresholds:** [NOAA Tides and Currents](https://tidesandcurrents.noaa.gov/).',
+          '**Towns and cities:** US Census Bureau [cartographic boundary](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) county subdivisions. They are simplified and clipped to the shoreline, so they’re for drawing, not measuring.',
+          '**Imagery basemap:** [USGS Imagery Only](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer), The National Map. Shown up to zoom 16, then the street map takes over.',
+          '**Street basemap:** [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright).',
+        ] },
+        'Some sources refresh nightly and others by hand, and the map’s data files are exported by hand, so they can be older than the sources.',
+      ] },
+      { heading: 'Credits', blocks: [
+        'Built by Pamela Green with Claude Code (Anthropic) as an AI coding assistant. [Source code on GitHub](https://github.com/PamelaAGreen/natural_hazard_pipeline)',
+        'Pipeline techniques learned while working through the exercises in [Matt Forrest’s SpatialLab](https://forrest.nyc/go/spatial-lab/).',
       ] },
     ],
   },

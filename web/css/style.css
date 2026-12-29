@@ -417,19 +417,24 @@ select {
 .about {
   width: min(36rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 2rem);
-  padding: 1rem 1.25rem 1.25rem;
+  padding: 0;
+  overflow: hidden;           /* the text scrolls, under a fixed title */
   color: var(--ink);
   background: var(--panel-bg);
   border: 1px solid var(--line);
   border-radius: 0.7rem;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
 }
+.about[open] { display: flex; flex-direction: column; }
 .about::backdrop { background: rgba(20, 30, 45, 0.45); }
-.about-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.about-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1rem 1.25rem 0.6rem; border-bottom: 1px solid var(--line); }
 .about-head h2 { margin: 0; font-size: 1.15rem; }
-.about h3 { margin: 1rem 0 0.25rem; font-size: 0.95rem; }
-.about p { margin: 0.3rem 0; font-size: 0.9rem; line-height: 1.45; }
-.about ul { margin: 0.3rem 0; padding-left: 1.2rem; font-size: 0.9rem; line-height: 1.5; }
+#about-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 1.25rem 1.25rem; }
+.about h3 { margin: 1.2rem 0 0.35rem; font-size: 1rem; }
+.about h4 { margin: 0.8rem 0 0.2rem; font-size: 0.9rem; }
+.about p { margin: 0.45rem 0; font-size: 0.9rem; line-height: 1.5; }
+.about ul, .about ol { margin: 0.45rem 0; padding-left: 1.3rem; font-size: 0.9rem; line-height: 1.5; }
+.about li + li { margin-top: 0.3rem; }
 .about a, .popup a { color: var(--accent); }
 
 /* ---- Short map credit: beside the "i"; the opened full credits cover it ---- */

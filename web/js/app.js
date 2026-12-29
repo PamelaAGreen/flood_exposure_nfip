@@ -12,7 +12,8 @@
   let map = null;
   let towns = null;            // Map: unit_id -> attributes, read once from the zoom-7 tiles
   let stormSummary = null;     // the Storm Events figures (null until loaded)
-  let gaugeNotes = null;       // the gauge figures in the text (transform 74)
+  let gaugeNotes = null;
+  let nfipNotes = null;       // the gauge figures in the text (transform 74)
   let notAssigned = null;      // the not-assigned file, summed (null until loaded)
   let notAssignedFailed = false;
   let current = null;          // the last computed classes, used by the legend and the ranked list
@@ -82,15 +83,23 @@
       ? String(Math.round(stormSummary[key])) : '–');
     const G = C.gaugeNotes;
     const n = gaugeNotes;
+    const zeroText = (template) => (stormSummary && stormSummary.damage_zero_from
+      ? template.replace('{year}', String(stormSummary.damage_zero_from))
+        .replace('{claims}', stormSummary.claims_paid_since_zero === true ? C.stormSummary.claimsPaid : '') : '');
+    const share = nfipNotes && nfipNotes.claims_in_no_total_pct;
+    const noTotal = () => {
+      if (share === null || share === undefined) return '';
+      return share < 0.5 ? C.nfipNotes.underOne : C.nfipNotes.noTotal.replace('{pct}', String(Math.round(share)));
+    };
     return {
       gauge_sparse: n && n.sparse_place
         ? G.sparse.replace('{place}', n.sparse_place).replace('{year}', String(n.sparse_readings_from)) : G.sparsePlain,
       gauge_nos: n && n.nos_date
         ? G.nos.replace('{date}', dateText(n.nos_date)).replace('{nos}', n.nos_category).replace('{nws}', n.nws_category) : '',
       damage_missing_pct: percent('damage_missing_pct'),
-      damage_zero: stormSummary && stormSummary.damage_zero_from
-        ? C.stormSummary.zeroFrom.replace('{year}', String(stormSummary.damage_zero_from))
-          .replace('{claims}', stormSummary.claims_paid_since_zero === true ? C.stormSummary.claimsPaid : '') : '',
+      damage_zero: zeroText(C.stormSummary.zeroFrom),
+      damage_zero_clause: zeroText(C.stormSummary.zeroClause),
+      no_total: noTotal(),
       name_agree_pct: percent('name_agree_pct'),
       name_near_agree_pct: percent('name_near_agree_pct'),
       ref_date: na && na.refDate ? dateText(na.refDate) : 'the reference date',
@@ -103,7 +112,7 @@
   }
   const fill = (text) => {
     const t = tokens();
-    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|name_agree_pct|name_near_agree_pct|gauge_sparse|gauge_nos)\}/g, (_, k) => t[k]);
+    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|damage_zero_clause|no_total|name_agree_pct|name_near_agree_pct|gauge_sparse|gauge_nos)\}/g, (_, k) => t[k]);
   };
 
   const bandById = (id) => C.bands.find((b) => b.id === id);
@@ -916,46 +925,76 @@
     return node;
   }
 
-  // The dialog body is built from config.js each time the dates arrive, so its
-  // {ref_date} and the per-county lines are the data's, never typed
+  // A string with **bold**, [label](https://…) and [label](#id) as nodes. Data
+  // values only ever become text, never markup
+  function rich(node, text) {
+    const pattern = /\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+    let last = 0;
+    for (const m of text.matchAll(pattern)) {
+      node.append(text.slice(last, m.index));
+      last = m.index + m[0].length;
+      if (m[1] !== undefined) { node.appendChild(el('strong', null, m[1])); continue; }
+      const a = node.appendChild(el('a', null, m[2]));
+      a.href = m[3];
+      if (m[3].startsWith('#')) {
+        a.addEventListener('click', (e) => { e.preventDefault(); jumpTo(m[3].slice(1)); });
+      } else {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      }
+    }
+    node.append(text.slice(last));
+    return node;
+  }
+  // Scrolls the dialog's own text, and moves the keyboard there; the page's
+  // address is left alone
+  function jumpTo(id) {
+    const target = $('about-' + id);
+    target.tabIndex = -1;
+    target.scrollIntoView({ block: 'start' });
+    target.focus({ preventScroll: true });
+  }
+
+  function countyLines(template) {
+    if (!notAssigned || !notAssigned.rows.length) {
+      return notAssignedFailed ? el('p', null, fill(C.ranking.notAssignedFailed)) : null;
+    }
+    const ul = el('ul');
+    const paid = sharedUnit(notAssigned.rows.map((r) => r.paid_all));
+    for (const r of notAssigned.rows) {
+      const line = fill(template)
+        .replace('{name}', r.unit_name)
+        .replace('{claims_all}', FORMATS.n(r.claims_all, 'claim', 'claims'))
+        .replace('{paid_all}', paid(r.paid_all))
+        .replace('{policies_first}', FORMATS.n(r.policies_first, 'policy', 'policies'))
+        .replace('{policies_ref}', FORMATS.int(r.policies_ref));
+      ul.appendChild(el('li', null, line));
+    }
+    return ul;
+  }
+
+  // The dialog body is built from config.js each time the data arrive, so its
+  // dates, shares and per-county lines are the data's, never typed
   function renderAbout() {
-    const A = C.about;
     const body = $('about-body');
     body.replaceChildren();
-    for (const s of A.sections) {
-      body.appendChild(el('h3', null, fill(s.heading)));
-      for (const text of s.paragraphs) body.appendChild(el('p', null, fill(text)));
-      if (s.perCounty) {
-        if (notAssigned && notAssigned.rows.length) {
-          const ul = el('ul');
-          const paid = sharedUnit(notAssigned.rows.map((r) => r.paid_all));
-          for (const r of notAssigned.rows) {
-            const line = fill(s.perCounty)
-              .replace('{name}', r.unit_name)
-              .replace('{claims_all}', FORMATS.n(r.claims_all, 'claim', 'claims'))
-              .replace('{paid_all}', paid(r.paid_all))
-              .replace('{policies_first}', FORMATS.n(r.policies_first, 'policy', 'policies'))
-              .replace('{policies_ref}', FORMATS.int(r.policies_ref));
-            ul.appendChild(el('li', null, line));
+    for (const s of C.about.sections) {
+      const heading = body.appendChild(el('h3', null, fill(s.heading)));
+      if (s.id) heading.id = 'about-' + s.id;
+      for (const block of s.blocks) {
+        if (typeof block === 'string') body.appendChild(rich(el('p'), fill(block)));
+        else if (block.sub) body.appendChild(el('h4', null, fill(block.sub)));
+        else if (block.perCounty) {
+          const lines = countyLines(block.perCounty);
+          if (lines) body.appendChild(lines);
+        } else {
+          const list = body.appendChild(el(block.ol ? 'ol' : 'ul'));
+          for (const item of block.ol || block.ul) {
+            const li = list.appendChild(el('li'));
+            if (item.id) li.id = 'about-' + item.id;
+            rich(li, fill(item.text || item));
           }
-          body.appendChild(ul);
-        } else if (notAssignedFailed) {
-          body.appendChild(el('p', null, C.ranking.notAssignedFailed));
         }
-      }
-      if (s.links) {
-        const ul = document.createElement('ul');
-        for (const link of s.links) {
-          const li = document.createElement('li');
-          const a = document.createElement('a');
-          a.href = link.url;
-          a.textContent = link.label;
-          a.target = '_blank';
-          a.rel = 'noopener noreferrer';
-          li.appendChild(a);
-          ul.appendChild(li);
-        }
-        body.appendChild(ul);
       }
     }
   }
@@ -968,7 +1007,7 @@
     $('about-close').textContent = A.closeText;
     $('about-close').setAttribute('aria-label', A.closeLabel);
     renderAbout();
-    $('about-btn').addEventListener('click', () => dialog.showModal());
+    $('about-btn').addEventListener('click', () => { dialog.showModal(); $('about-body').scrollTop = 0; });
     $('about-close').addEventListener('click', () => dialog.close());
     // A click on the dimmed backdrop closes it too
     dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
@@ -1383,6 +1422,12 @@
       showError('The records not placed in a town did not load: ' + err.message, err);
       redraw();
     });
+
+    // The share of claims in no total, quoted by About
+    fetchJson(C.nfipNotes.url).then((rows) => {
+      nfipNotes = rows[0];
+      renderAbout();
+    }).catch((err) => showError(C.nfipNotes.loadFailed + ': ' + err.message, err));
 
     // The gauge figures the "?" and About quote
     fetchJson(C.gaugeNotes.url).then((rows) => {

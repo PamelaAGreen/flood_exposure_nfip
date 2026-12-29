@@ -36,8 +36,8 @@ the transforms and the spatial joins. Step 10 adds the web map.
 `unit_timeline` (65), and the flood episode tables `storm_flood_events`,
 `storm_event_units`, `unit_episodes`, `storm_name_check` and `storm_summary` (66 to 70), and the
 river and tide gauge tables `flood_gauges`, `gauge_episode_levels`,
-`episode_gauge_summary` and `gauge_notes` (71 to 74), all built by the nightly
-transforms. The map reads `unit_flood_summary`, `unit_timeline`,
+`episode_gauge_summary` and `gauge_notes` (71 to 74), and `nfip_notes` (75),
+all built by the nightly transforms. The map reads `unit_flood_summary`, `unit_timeline`,
 `unit_episodes` and the four gauge tables.
 
 The results are screening-level estimates from public data, not a risk

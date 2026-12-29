@@ -91,7 +91,7 @@ Used by this step (elsewhere in the repo):
 
 ## The web layers
 
-Fourteen files in `web/data/`, 58,237,101 bytes (55.54 MB) in all. 1 MB is 1,048,576 bytes.
+Fifteen files in `web/data/`, 58,237,151 bytes (55.54 MB) in all. 1 MB is 1,048,576 bytes.
 "Features" is what I counted by decoding the file's tiles at the maximum zoom
 or, for the JSON, the rows; the lake row counts are in the checks the script
 prints.
@@ -112,6 +112,7 @@ prints.
 | `gauge_levels` (JSON) | `lake.gauge_episode_levels` | 5 | 1,690 | none | 0.16 MB |
 | `episode_gauges` (JSON) | `lake.episode_gauge_summary`, `unit_type = 'aoi'` | 11 | 130 | none | 0.03 MB |
 | `gauge_notes` (JSON) | `lake.gauge_notes` | 5 | 1 | none | 0.0001 MB |
+| `nfip_notes` (JSON) | `lake.nfip_notes` | 1 | 1 | none | 0.0000 MB |
 
 Notes on the table:
 
@@ -147,6 +148,13 @@ Notes on the table:
   are never exported.
 - For tiled layers, integers, decimals and rounded values are cast to DOUBLE;
   the JSON keeps integers.
+
+## The About dialog
+
+The words are in the `about` block of `web/js/config.js`; `renderAbout` in
+`web/js/app.js` draws them. `{…}` values are filled from the data files: the
+dates, the lines by county, the Storm Events percentages, the NOS comparison
+and the share of claims in no total (`transform/75`, `lake.nfip_notes`).
 
 ## Flood episodes on the timeline
 
