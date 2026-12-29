@@ -598,7 +598,7 @@ const CONFIG = {
       { heading: 'What does this map show?', blocks: [
         '**How does flood insurance compare with flood exposure?**',
         'For each town and city, the map shows how many buildings, people and dollars of building value sit in FEMA flood zones, and how that compares with flood insurance: how many National Flood Insurance Program (NFIP) policies are in force and what flood claims have paid. A timeline under the map shows claims and policies year by year, with the flood events and river and tide levels behind them.',
-        'Rhode Island is the example shown here. The code behind the map works for any state or group of counties.',
+        'Rhode Island is the example shown here. The code is designed to work for any state, or counties within one state; Rhode Island is the only area run so far.',
       ] },
       { heading: 'How to use the map', blocks: [
         { ol: [
@@ -652,7 +652,7 @@ const CONFIG = {
         ] },
         'The two axes have separate scales, so where the line crosses a bar means nothing. One storm can dominate a year.',
         '**Flood events.** The ticks under the chart are flood events recorded by NOAA since 1996: inland floods in one row and coastal floods in the other. A solid tick was located in the selected town/city, an outlined one covers its whole forecast zone, and a small grey one means claims were paid but no event was recorded there. Pointing at a year lists its events with the NFIP claims dated from 1 day before to 2 days after each. A match by date doesn’t prove the event caused the claim.',
-        '**River and tide gauges.** Each event also shows how high the rivers and tides got, as National Weather Service flood categories: minor, moderate or major. “Major at 6 of 9” means 6 of the 9 river gauges with readings for those dates reached major flood stage. A category applies at the gauge, not across the town/city. Some gauges have no record for older events. Flood stages are today’s, so past floods are rated by current standards.',
+        '**River and tide gauges.** Each event also shows how high the rivers and tides got, as National Weather Service flood categories: minor, moderate or major. “Major at 6 of 9” means 6 of the 9 river gauges with a record for those dates reached major flood stage. A category applies at the gauge, not across the town/city. Some gauges have no record for older events. Flood stages are today’s, so past floods are rated by current standards.',
       ] },
       { heading: 'How the numbers are made', blocks: [
         '**Buildings.** Building outlines come from USA Structures. A building counts as in a flood band if any part of it touches the zone, which is FEMA’s rule. The map colors the outlines by the same rule, so the counts in the details match what you see when zoomed in.',
