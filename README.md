@@ -323,6 +323,7 @@ scripts/03_build_datalake.sh rollback <table> <snapshot>
 scripts/lake.sh                                        # a DuckDB session with the lake attached
 scripts/lake_ui.sh                                     # the same, in the DuckDB UI
 ./checks.sh                                            # run the contract gate
+scripts/export_diagram.sh                              # redraw the architecture diagram: SVG, PDF, PNG and the copy above
 scripts/check_lake.sh                                  # grain checks and totals that must agree, read-only
 python3 scripts/check_sources.py                       # compare with Census, NOAA and gauge figures, read-only
 python3 scripts/check_map.py                           # open the map in headless Chrome at four sizes and check it
