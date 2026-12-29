@@ -12,6 +12,9 @@
 #   name       layer id, used in logs
 #   source     lake table, read by name
 #   filter     SQL WHERE clause, or none for all rows
+#   order_by   source columns that name one row each; rows are exported in
+#              this order, so the same data gives the same bytes. The export
+#              fails if two rows share a key
 #   columns    plain column names, or {name, round: 0} to round to a whole
 #              number (whole dollars) or {name, round: 1} to round to one
 #              decimal place (shares and percentages). Nothing is
@@ -33,6 +36,7 @@ layers:
   - name: huc12
     source: lake.huc12_summary
     filter: none
+    order_by: huc12
     columns:
       - huc12
       - name
@@ -63,6 +67,7 @@ layers:
   - name: huc12_occupancy
     source: lake.huc12_occupancy
     filter: none
+    order_by: huc12, flood_band, occ_group
     columns:
       - huc12
       - flood_band
@@ -83,6 +88,7 @@ layers:
   - name: flood_zones
     source: lake.silver_fema_nfhl
     filter: "SFHA_TF = 'T' OR (FLD_ZONE = 'X' AND ZONE_SUBTY IN ('0.2 PCT ANNUAL CHANCE FLOOD HAZARD', 'AREA WITH REDUCED FLOOD RISK DUE TO LEVEE'))"
+    order_by: FLD_AR_ID
     columns:
       - FLD_ZONE
       - ZONE_SUBTY
@@ -96,6 +102,7 @@ layers:
   - name: gauges
     source: lake.silver_usgs_gauge_locations
     filter: "site_type_code IN ('ST', 'ST-TS', 'OC-CO')"
+    order_by: id
     columns:
       - id
       - monitoring_location_name
@@ -110,6 +117,7 @@ layers:
   - name: structures
     source: lake.structures_master
     filter: "in_aoi AND NOT is_phantom"
+    order_by: fd_id
     columns:
       - fd_id
       - occtype
@@ -134,6 +142,7 @@ layers:
   - name: flood_points
     source: lake.structures_master
     filter: "in_aoi AND NOT is_phantom AND flood_band IN ('SFHA', '0.2 PCT')"
+    order_by: fd_id
     columns:
       - flood_band
     output:
@@ -145,6 +154,7 @@ layers:
   - name: buildings
     source: lake.buildings
     filter: none
+    order_by: build_id
     columns:
       - occ_cls
       - matched
@@ -167,6 +177,7 @@ layers:
   - name: aoi_outline
     source: lake.aoi_outline
     filter: none
+    order_by: name
     columns:
       - name
     output:
@@ -182,6 +193,7 @@ layers:
   - name: towns
     source: lake.unit_flood_summary
     filter: "unit_type = 'county_subdivision'"
+    order_by: unit_id
     columns:
       - unit_id
       - unit_name
@@ -251,6 +263,7 @@ layers:
   - name: unit_not_assigned
     source: lake.unit_flood_summary
     filter: "unit_type = 'county_unassigned'"
+    order_by: unit_id
     columns:
       - unit_id
       - unit_name
@@ -276,6 +289,7 @@ layers:
   - name: unit_timeline
     source: lake.unit_timeline
     filter: none
+    order_by: unit_id, year
     columns:
       - unit_id
       - year
@@ -295,6 +309,7 @@ layers:
   - name: unit_episodes
     source: lake.unit_episodes
     filter: none
+    order_by: unit_type, unit_id, start_date, episode_id
     columns:
       - unit_id
       - episode_id
@@ -318,6 +333,7 @@ layers:
   - name: storm_summary
     source: lake.storm_summary
     filter: none
+    order_by: damage_missing_pct
     columns:
       - {name: damage_missing_pct, round: 1}
       - damage_zero_from
@@ -334,6 +350,7 @@ layers:
   - name: flood_gauges
     source: lake.flood_gauges
     filter: none
+    order_by: gauge_type, gauge_id
     columns:
       - gauge_id
       - gauge_type
@@ -350,6 +367,7 @@ layers:
   - name: gauge_levels
     source: lake.gauge_episode_levels
     filter: none
+    order_by: episode_id, gauge_type, gauge_id
     columns:
       - gauge_id
       - episode_id
@@ -367,6 +385,7 @@ layers:
   - name: episode_gauges
     source: lake.episode_gauge_summary
     filter: "unit_type = 'aoi'"
+    order_by: episode_id
     columns:
       - episode_id
       - river_top_category
@@ -389,6 +408,7 @@ layers:
   - name: gauge_notes
     source: lake.gauge_notes
     filter: none
+    order_by: nos_date
     columns:
       - nos_date
       - nos_category
@@ -405,6 +425,7 @@ layers:
   - name: nfip_notes
     source: lake.nfip_notes
     filter: none
+    order_by: claims_in_no_total_pct
     columns:
       - claims_in_no_total_pct
     output:

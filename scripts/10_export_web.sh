@@ -136,7 +136,7 @@ ARG="$1"
 
 # ---- Reading configs/_web.yaml ----
 # parse_web <layer>: one tab-separated line per field of that layer's entry:
-#   source, filter, layer, card, format, path, and col<TAB>name<TAB>round|-
+#   source, filter, order_by, layer, card, format, path, and col<TAB>name<TAB>round|-
 # parse_web "": the layer names, one per line. Inline comments and
 # surrounding double quotes are removed.
 parse_web() {
@@ -220,11 +220,12 @@ LAYER="$ARG"
 
 command -v duckdb >/dev/null || { echo "duckdb not found on PATH (activate mgis)" >&2; exit 1; }
 
-SOURCE="" FILTER="" TILE_LAYER="" CARD="" FORMAT="" OUT="" COLS=""
+SOURCE="" FILTER="" TILE_LAYER="" CARD="" FORMAT="" OUT="" COLS="" ORDER_BY=""
 while IFS=$'\t' read -r k a b; do
   case "$k" in
     source) SOURCE="$a" ;;
     filter) FILTER="$a" ;;
+    order_by) ORDER_BY="$a" ;;
     layer)  TILE_LAYER="$a" ;;
     card)   CARD="$a" ;;
     format) FORMAT="$a" ;;
@@ -237,8 +238,8 @@ if [[ -z "$SOURCE" ]]; then
   echo "No layer named $LAYER in $WEB_CFG. Layers: $(parse_web "" | tr '\n' ' ')" >&2
   exit 1
 fi
-for v in "$FILTER" "$TILE_LAYER" "$CARD" "$FORMAT" "$OUT" "$COLS"; do
-  [[ -n "$v" ]] || { echo "$WEB_CFG: layer $LAYER is missing source, filter, columns, output, layer or card" >&2; exit 1; }
+for v in "$FILTER" "$ORDER_BY" "$TILE_LAYER" "$CARD" "$FORMAT" "$OUT" "$COLS"; do
+  [[ -n "$v" ]] || { echo "$WEB_CFG: layer $LAYER is missing source, filter, order_by, columns, output, layer or card" >&2; exit 1; }
 done
 [[ "$SOURCE" =~ ^lake\.[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "$LAYER: source must be lake.<table>, got $SOURCE" >&2; exit 1; }
 [[ "$OUT" == web/data/* ]] || { echo "$LAYER: output path must be under web/data/, got $OUT" >&2; exit 1; }
@@ -320,11 +321,21 @@ if [[ "$FORMAT" == "pmtiles" ]]; then
   fi
 fi
 
+for col in ${ORDER_BY//,/ }; do
+  [[ "$col" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "$LAYER: bad order_by column: $col" >&2; exit 1; }
+  printf '%s\n' "$TYPES" | awk -v c="$col" '$1 == c { f = 1 } END { exit !f }' \
+    || { echo "$LAYER: order_by column $col is not in $SOURCE" >&2; exit 1; }
+done
+
 LAKE_ROWS=$(q "SELECT count(*) FROM $SOURCE $WHERE;")
 echo "Lake rows for this SELECT: $LAKE_ROWS"
 [[ "$LAKE_ROWS" -gt 0 ]] || { echo "$LAYER: the SELECT gives no rows; $OUT was not replaced." >&2; exit 1; }
 
 FAIL=""
+# A key shared by two rows would leave their order to chance
+KEYS=$(q "SELECT count(*) FROM (SELECT DISTINCT $ORDER_BY FROM $SOURCE $WHERE);")
+[[ "$KEYS" == "$LAKE_ROWS" ]] || { echo "$LAYER: order_by ($ORDER_BY) is not unique: $KEYS keys for $LAKE_ROWS rows; $OUT was not replaced." >&2; exit 1; }
+
 echo
 echo "== Export from the lake (read-only) =="
 if [[ "$FORMAT" == "pmtiles" ]]; then
@@ -333,13 +344,13 @@ if [[ "$FORMAT" == "pmtiles" ]]; then
   # authority axis order (latitude first) that GDAL would pick for 4326
   duckdb -c "$LAKE_PRELUDE
 SET geometry_always_xy = true;
-COPY (SELECT $SELECT_LIST FROM $SOURCE $WHERE)
+COPY (SELECT $SELECT_LIST FROM $SOURCE $WHERE ORDER BY $ORDER_BY)
   TO '$FGB' (FORMAT GDAL, DRIVER 'FlatGeobuf', SRS 'EPSG:4326');"
   EXPORT_ROWS=$(duckdb -noheader -list -c "LOAD spatial; SELECT count(*) FROM ST_Read('$FGB');" | tail -1)
 else
   echo "Writing $TMP_OUT ..."
   duckdb -c "$LAKE_PRELUDE
-COPY (SELECT $SELECT_LIST FROM $SOURCE $WHERE)
+COPY (SELECT $SELECT_LIST FROM $SOURCE $WHERE ORDER BY $ORDER_BY)
   TO '$TMP_OUT' (FORMAT JSON, ARRAY true);"
   EXPORT_ROWS=$(duckdb -noheader -list -c "SELECT count(*) FROM read_json('$TMP_OUT');" | tail -1)
 fi

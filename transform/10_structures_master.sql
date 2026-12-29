@@ -137,7 +137,9 @@
 --
 -- Reads lake tables only. Distances are measured in EPSG:5070, never in the
 -- stored 4326. A 250 m grid keeps the search from being a cross join.
-CREATE OR REPLACE TABLE lake.structures_master AS
+-- WRITE ORDER: built in a temp table on all threads, then written on one.
+-- A parallel write into the lake can put row groups out of fd_id order.
+CREATE TEMP TABLE structures_master_new AS
 WITH params AS (
   SELECT 20.0 AS near_m, 100.0 AS search_m, 250.0 AS cell_m
 ),
@@ -227,4 +229,8 @@ CROSS JOIN params p
 LEFT JOIN best b USING (fd_id)
 LEFT JOIN fz ON fz.fd_id = n.fd_id
 LEFT JOIN hz ON hz.fd_id = n.fd_id
-ORDER BY n.fd_id;
+;
+
+SET threads = 1;
+CREATE OR REPLACE TABLE lake.structures_master AS
+SELECT * FROM structures_master_new ORDER BY fd_id;

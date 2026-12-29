@@ -23,7 +23,7 @@ example: `towns` is 39 rows, `unit_not_assigned` 5, `flood_zones` 7,187,
 ## Steps
 
 1. Read `configs/_web.yaml` (the layer's entry: source table, filter,
-   columns, output, card section) and `cards/10-card-pmtiles.md` (the
+   sort key `order_by`, columns, output, card section) and `cards/10-card-pmtiles.md` (the
    section named by the entry, and its size target). Run
    `scripts/10_export_web.sh list` to see the layer names.
 2. Restate in 3 bullets: which layer(s), the source lake table and filter,
