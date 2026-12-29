@@ -232,6 +232,7 @@ scripts/03_build_datalake.sh rollback <table> <snapshot>
 scripts/lake.sh                                        # a DuckDB session with the lake attached
 scripts/lake_ui.sh                                     # the same, in the DuckDB UI
 ./checks.sh                                            # run the contract gate
+scripts/check_lake.sh                                  # grain checks and totals that must agree, read-only
 scripts/04_pipeline_orchestration.sh check             # the morning check
 scripts/07_double_run.sh                               # prove a rerun changes nothing: runs the real nightly twice
 ```
