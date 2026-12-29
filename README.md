@@ -242,6 +242,7 @@ scripts/lake_ui.sh                                     # the same, in the DuckDB
 ./checks.sh                                            # run the contract gate
 scripts/check_lake.sh                                  # grain checks and totals that must agree, read-only
 python3 scripts/check_sources.py                       # compare with Census, NOAA and gauge figures, read-only
+python3 scripts/check_map.py                           # open the map in headless Chrome at four sizes and check it
 scripts/04_pipeline_orchestration.sh check             # the morning check
 scripts/07_double_run.sh                               # prove a rerun changes nothing: runs the real nightly twice
 ```
