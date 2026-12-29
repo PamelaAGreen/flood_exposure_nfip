@@ -115,8 +115,8 @@ layers:
     card: Gauge points
 
   - name: structures
-    source: lake.structures_master
-    filter: "in_aoi AND NOT is_phantom"
+    source: lake.structure_points
+    filter: none
     order_by: fd_id
     columns:
       - fd_id
@@ -138,10 +138,11 @@ layers:
   # The NSI points in a flood band only, for the zooms below the structures
   # layer's first (the map shows them from the whole-area view). Like the
   # flood_zones WHERE, the filter only chooses which rows to draw; the bands
-  # are defined in transform/10_structures_master.sql.
+  # are defined in transform/10 and 40, and applied to the points in
+  # transform/41_structure_points.sql.
   - name: flood_points
-    source: lake.structures_master
-    filter: "in_aoi AND NOT is_phantom AND flood_band IN ('SFHA', '0.2 PCT')"
+    source: lake.structure_points
+    filter: "flood_band IN ('SFHA', '0.2 PCT')"
     order_by: fd_id
     columns:
       - flood_band
@@ -437,7 +438,7 @@ layers:
 notes: >
   Row counts at design time: huc12 76, huc12_occupancy 387, flood_zones 7,187,
   gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,613, flood_points
-  27,719, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150, storm_summary 1, flood_gauges 13,
+  31,628, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150, storm_summary 1, flood_gauges 13,
   gauge_levels 1,690, episode_gauges 130, gauge_notes 1,
   nfip_notes 1.
   The map uses towns, flood_zones, structures, flood_points, buildings, aoi_outline,

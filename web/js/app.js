@@ -705,7 +705,9 @@
         const cell = el('td', 'mid');
         if (r[col.overlay]) {
           const sym = el('span', 'sym ' + (col.kind === 'swatch' ? '' : col.kind));
-          sym.style.background = r[col.overlay];
+          // a dashed row is an outline only, with no fill
+          if (r.dashed) { sym.classList.add('dashed'); sym.style.borderColor = r[col.overlay]; }
+          else sym.style.background = r[col.overlay];
           cell.appendChild(sym);
         } else {
           cell.textContent = '\u2013';
