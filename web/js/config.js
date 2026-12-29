@@ -322,6 +322,9 @@ const CONFIG = {
   //   method         'quantile': breaks from the data (the non-zero values of
   //                  the basis band, so the three bands share colors), or
   //                  'fixed': breaks, labels and an optional palette set here
+  //   note           the "?" beside the legend title; a band measure's is
+  //                  followed by choropleth.scaleNote
+  //   notes          instead of note: the whole "?" text, as paragraphs
   //   zeroIsNone     a value of 0 is drawn as "None"
   //   missing        text for a town with no value (the column is absent in the
   //                  tile); those towns are grey and hatched. {n} is how many.
@@ -338,7 +341,7 @@ const CONFIG = {
     { id: 'bshare', group: 'exposure', kind: 'band',
       label: 'Buildings (%)',
       columnTemplate: 'buildings_{band}_share', format: 'pct1', method: 'quantile', zeroIsNone: true,
-      note: 'Buildings with any part inside the flood zone, as a share of all the buildings in the {unit}.' },
+      notes: ['Percent of all buildings in the {unit} with any part of the building located within the flood zone. The three flood bands share the same legend, with breaks taken from the 500-year values.'] },
     { id: 'pcount', group: 'exposure', kind: 'band',
       label: 'People at night (total)',
       columnTemplate: 'people_{band}', format: 'int', method: 'quantile', zeroIsNone: true,
@@ -496,7 +499,7 @@ const CONFIG = {
           return lines;
         },
         notes: [
-          'A policy is an insured unit, not a building: a condominium building can have many, and some policies cover only contents or commercial buildings. More than 100 per 100 buildings means many policies per building, not full coverage. This is not the share of buildings insured.',
+          'A policy insures one unit, which may be a whole building such as a house, a single condominium unit, a building’s contents only, or a commercial property. A condominium building can therefore hold many policies, and a ratio of 100 or more means many policies per building; it is not the share of buildings or households insured. This is not the share of buildings insured.',
           'Policies are placed by census tract and split across the {units} by where the buildings are, so {unit} numbers are estimates. The first date may be low by about 1%.',
         ] },
       { tab: 'Claims', heading: 'Flood claims', helpLabel: 'About the claim numbers',
@@ -721,7 +724,7 @@ const CONFIG = {
   layersHelp: {
     label: 'When layers appear',
     paragraphs: [
-      'Structure points in the 100-year zone (dark red) and with additional risk (orange) show from the whole-area view, every one of them, so you can see where flood-exposed buildings cluster. Zoomed out they overlap: deeper color means more points close together.',
+      'NSI Structure points in the 100-year zone (dark red) and with additional risk (orange) display from state-level to finer zooms to see where flood-exposed buildings cluster. Zoomed out they overlap: deeper color means more points close together.',
       'A point is shaded by the flood band of its building, so it can differ from the zone at the point itself.',
       'Red and orange points with a dark ring (seen from about {ring_scale} and closer) are buildings in a flood band with no NSI record.',
       'Additional risk means buildings outside the 100-year flood zone that fall in the 500-year flood zone.',

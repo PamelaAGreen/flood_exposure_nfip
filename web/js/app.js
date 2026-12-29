@@ -1324,7 +1324,8 @@
 
     const choro = el('div', 'legend-block');
     const title = el('p', 'legend-title', fill(metric.label) + (metric.kind === 'band' ? ': ' + band.label : ''));
-    const notes = (metric.note ? [metric.note] : []).concat(metric.kind === 'band' ? [ch.scaleNote] : []);
+    const notes = metric.notes
+      || (metric.note ? [metric.note] : []).concat(metric.kind === 'band' ? [ch.scaleNote] : []);
     choro.appendChild(notes.length ? headed(title, C.text.legendHelp, notes) : title);
     if (metric.zeroIsNone) choro.appendChild(legendRow('swatch', ch.noneColor, ch.noneLabel));
     cls.colors.forEach((color, i) => {
