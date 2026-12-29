@@ -309,15 +309,6 @@ command first.
 gauge locations, and so on), geometry on all except the gauge series
 catalog and gauge daily values. Screenshot it.
 
-## Prompt 11 — Cold-test rehearsal (you, not Claude)
-
-Close Claude Code. Open a blank terminal. Pull a filtered slice of any
-remote GeoParquet to disk with a logged row count, under 10 minutes, no
-notes. That's the cold test; the agent ran pipelines, but you own the
-skill.
-
----
-
 ## Prompt 12 — Commit and push
 
 ```

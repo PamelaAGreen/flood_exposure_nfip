@@ -5,8 +5,7 @@ Earlier versions of this runbook, including work on sources later removed, are i
 The prompts I ran, in order. See `README.md` in this folder for the facts, the
 design and the results, and the headers of `transform/10_structures_master.sql`
 `transform/20_huc12_summary.sql` and `transform/30_huc12_occupancy.sql` for the
-design as recorded. The kit's
-numbering is kept; the morning check is still to be added.
+design as recorded.
 
 Rhythm: paste one prompt at a time, read what comes back, and don't move on
 until the current one lands. Steps that write (a rebuild, a drop, a commit)
@@ -290,8 +289,7 @@ it. Question 2: what the benchmark did not test. My answer:
 ```
 Note the limits: it tested one join only, points against 76 polygons.
 It didn't test a polygon-to-polygon join or a join against many
-complex polygons like the FEMA zones, where Harris showed a much
-bigger gap. The structures file wasn't Hilbert-sorted and the bbox
+complex polygons like the FEMA zones. The structures file wasn't Hilbert-sorted and the bbox
 prefilter wasn't used, so both times could be faster.
 ```
 
@@ -533,14 +531,6 @@ pushes the one file as `aef77a8`.
 also kept `huc12 IS NOT NULL`, as `huc12_summary` does, and noted it in the
 header. `structures_master` has 0 NULL `huc12`, so it removes no row and the
 totals still match.
-
-## The morning check
-
-To be added.
-
-## The cold test
-
-Done in my other repo (Harris County); not repeated here.
 
 ## Commits
 

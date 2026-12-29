@@ -182,12 +182,11 @@ kept in the table and marked.
 `lake.dev_structures_master` first, were compared with the real table, and
 were promoted only after a "promote". The dev table was dropped each time.
 
-**The transform skip follows my Harris County repo.** `transform.sh` lives at
-the repo root, as the other nightly steps do.
+**`transform.sh` lives at the repo root,** as the other nightly steps do.
 
-**`.read` does not parse inside `duckdb -c`.** The kit's `transform.sh`
-template used it; `transform.sh` embeds the file with `$(cat "$f")`, and I
-fixed the template in `07-add-a-transform`.
+**`.read` does not parse inside `duckdb -c`.** The skill's original
+`transform.sh` template used it; `transform.sh` embeds the file with `$(cat
+"$f")`, and I fixed the template in `07-add-a-transform`.
 
 ## Results
 
@@ -244,13 +243,13 @@ Island FEMA polygon.
 
 - **Replace steps need no fix; the one append step does.** The audit's value
   was finding that line, not rewriting anything else.
-- **Check who owns a process before calling it a collision.** Two `nightly_flow.py`
-  processes looked like a double schedule; `lsof` showed one ran from the Harris
-  County repo, with its own deployment, `nightly`.
+- **Check who owns a process before calling it a collision.** Two
+  `nightly_flow.py` processes looked like a double schedule; `lsof` showed
+  one ran from another project, with its own deployment, `nightly`.
 - **The AOI is a rectangle, not a state.** 27.76% of NSI rows are in Connecticut
   or Massachusetts. Without `in_aoi` they would be inside every total.
-- **Test the template, not just the code.** The kit's `.read` line fails; it only
-  showed when I ran it.
+- **Test the template, not just the code.** The template's `.read` line
+  fails; it only showed when I ran it.
 - **Try the SELECT in memory before the lake.** The first trial used scalar
   subqueries in the join conditions and I stopped it after more than 10
   minutes; with the grid cell as plain columns the first real build and its
@@ -273,4 +272,3 @@ Island FEMA polygon.
   (see [`08_spatial_joins/`](../08_spatial_joins/)).
 - **The ranking rule for overlapping FEMA polygons has never fired,** because
   no point lies in two polygons.
-- **Prompt 6 (the morning check) and the cold-test solution** are to be added.

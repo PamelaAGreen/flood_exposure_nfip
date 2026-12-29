@@ -133,20 +133,6 @@ the `contract gate` step, with the rule named in the run log.
 | Gate by hand | `./checks.sh` | green: 3 SKIP (gauge daily's geometry checks), 0 FAIL, exit 0; nothing quarantined |
 | Nightly test run | Prefect `--once` | green; `contract gate` took about 4 s, between optimize and refresh lake |
 
-**From the Harris County run (the course example):**
-
-| Run | How | Result |
-|---|---|---|
-| Day one | `./checks.sh` by hand | green: 9 contracts, 70 PASS, 3 SKIP (gauge daily's geometry checks), exit 0 |
-| Volume drill | 10-row tracts file, `./checks.sh` | `silver_census_tracts \| volume \| >=1115 \| 10 \| FAIL`, exit 1, nothing quarantined |
-| Extent drill | one tract moved 50° east, `./checks.sh` | extent FAIL, exit 1; quarantine file with exactly 1 row (GEOID `48201100001`) |
-| Clean nightly | Prefect deployment | green; `contract gate` between optimize and refresh |
-| Poisoned nightly | Prefect, 10-row tracts file | red at `contract gate` on one attempt; `refresh lake` never ran; lake still 1,115 rows at snapshot 24 |
-| Restored nightly | Prefect | green; a USGS 504 during ingest was rescued by its retry |
-
-Each restore (`scripts/02_optimize_silver.sh --force census_tracts`)
-was byte-identical to the original, so the lake saw no change.
-
 ## Lessons
 
 - **Answer the interview from what you know about the source,** not the
@@ -159,9 +145,10 @@ was byte-identical to the original, so the lake saw no change.
 - **Ask how each table gets rebuilt** before choosing its freshness
   limit. A table that's only rebuilt by hand, or never, will fail any
   short limit on healthy data.
-- **Ask the agent to show a file's line** rather than trusting its memory
-  of an answer. (From the Harris County run.) The counties contract was reported as 5 years when
-  10 years was chosen; showing the line caught it.
+- **Ask the agent to show a file's line** rather than trusting its memory of
+  an answer. (From an earlier run on another area.) The counties contract
+  was reported as 5 years when 10 years was chosen; showing the line caught
+  it.
 - **The CRS promise is enforced by the extent check.** `checks.sh` never
   reads `geometry.crs`; a wrong CRS fails extent instead.
 - **Test the failure path on purpose.** The volume drill only breaks the row

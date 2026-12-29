@@ -171,82 +171,20 @@ it has 250 rows and matches the lake table's contents. Don't refresh
 the lake; it's already correct.
 ```
 
-## Prompt 6 — Cold-test rehearsal (you, no agent)
-
-Close the agent. Blank terminal. Attach DuckLake, register one table,
-break it with a bad load, roll it back.
-
-### My solution (from the Harris County run, the course example)
-
-Use a separate practice catalog so the real lake's history stays clean.
-From the repo root, with `mgis` active (`cold_test/` should be in
-`.gitignore`):
-
-```bash
-mkdir -p cold_test
-duckdb
-```
-
-```sql
--- Attach DuckLake as a new practice lake (created on first attach)
-LOAD ducklake; LOAD spatial;
-ATTACH 'ducklake:cold_test/practice.ducklake' AS practice (DATA_PATH 'cold_test/practice_lake/');
-
--- Register a table copied from silver
-CREATE TABLE practice.silver_census_tracts AS
-  SELECT * FROM read_parquet('data/silver/silver_census_tracts.parquet');
-
--- Check the count (1,115)
-SELECT count(*) FROM practice.silver_census_tracts;
-
--- Break it with a bad load: replace the table with a subset of the data
-CREATE OR REPLACE TABLE practice.silver_census_tracts AS
-  SELECT * FROM read_parquet('data/silver/silver_census_tracts.parquet') LIMIT 10;
-
--- Check that it's broken (10) and look at the history
-SELECT count(*) FROM practice.silver_census_tracts;
-SELECT snapshot_id, snapshot_time FROM practice.snapshots();
-
--- Before rolling back, check the counts at each snapshot
-SELECT count(*) FROM practice.silver_census_tracts AT (VERSION => 1);
-SELECT count(*) FROM practice.silver_census_tracts AT (VERSION => 2);
-
--- Or compare the good snapshot with now, side by side
-SELECT
-  (SELECT count(*) FROM practice.silver_census_tracts AT (VERSION => 1)) AS rows_then,
-  (SELECT count(*) FROM practice.silver_census_tracts) AS rows_now;
-
--- Roll back (adds a new commit; history is not rewritten)
-CREATE OR REPLACE TABLE practice.silver_census_tracts AS
-  SELECT * FROM practice.silver_census_tracts AT (VERSION => 1);
-
--- Checks: good version, bad load, and now (1,115 / 10 / 1,115)
-SELECT
-  (SELECT count(*) FROM practice.silver_census_tracts AT (VERSION => 1)) AS good_version,
-  (SELECT count(*) FROM practice.silver_census_tracts AT (VERSION => 2)) AS bad_load,
-  (SELECT count(*) FROM practice.silver_census_tracts) AS now;
-
--- The history: created, registered, bad load, rollback
-SELECT snapshot_id, snapshot_time, changes FROM practice.snapshots();
-
-.quit
-```
-
 ## Prompt 7 — Proof and commit
 
 ```
 Show me: the full snapshot history for the lake, annotated with one
 human sentence per snapshot (setup, refresh, the break, the rollback).
 Then commit and push:
-- Stage everything except data/ and cold_test/. Show me git status first.
+- Stage everything except data/. Show me git status first.
 - Commit message: "DuckLake catalog: names, snapshots, one rollback survived"
 - Push to origin main. If the push fails, stop and show me the error;
   don't retry or force.
 ```
 
 **Should happen:** the annotated history is the proof post: setup, break,
-and recovery. `.gitignore` keeps the catalog, lake and practice files out
-of git.
+and recovery. `.gitignore` keeps the catalog and lake out of git.
 
 ---
 
@@ -274,8 +212,7 @@ The script behaves differently from the skill in two places:
   the skill, which can be told to refresh anyway.
 - **Prompt 4:** `refresh` refuses a silver file with fewer than half the
   lake table's rows, so the 10-row file is stopped before anything is
-  committed. To practice the break and the rollback, use the skill or the
-  practice catalog in Prompt 6.
+  committed. To practice the break and the rollback, use the skill.
 
 `refresh_lake.sh` in the repo root runs `refresh` for each nightly table,
 then `expire`.

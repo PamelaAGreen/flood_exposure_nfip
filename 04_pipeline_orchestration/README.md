@@ -193,21 +193,6 @@ than the last Prefect run.
 |---|---|---|
 | `--once` test | Prefect | green, 9 min 9 s: `ingest` 8 min 56 s including one retry (a 504 from the HUC12 service ended the first attempt after 4 min 11 s; the second took 2 min 45 s); `optimize` under 1 s; `contract gate` 5 s; `refresh lake` 5.5 s, tables refreshed (snapshots 11–15) |
 
-**From the Harris County run (the course example):**
-
-| Run | Scheduler | Result |
-|---|---|---|
-| Manual test | cron (`run_nightly.sh`) | green, 6.5 min; first-time catch-up refreshes |
-| Dead download URL | cron | red: log ends `FAILED`, `LAST_RUN_FAILED` present, exit code 1, bronze untouched |
-| Manual green | cron | green; every step skipped; marker cleared |
-| `--once` test | Prefect | green, about 17 min; FEMA and USGS errors rescued by retries |
-| Dead download URL | Prefect | red after 3 attempts; the run page shows the failed `ingest` task |
-| Restored | Prefect | green, 6 min |
-| Oct 24, 1 AM | Prefect (scheduled) | green, 4 min 40 s |
-
-The same failure, seen twice: under cron, you had to go and find the
-marker file; under Prefect, a red run was waiting on the dashboard.
-
 ## Lessons
 
 - **Nothing tells you a cron run failed.** The only signal is the marker

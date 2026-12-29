@@ -404,10 +404,7 @@ Sources:
 - **Building footprints touching the SFHA.** Structures are NSI points; a
   footprint partly in the zone is not counted.
 - **SedonaDB in the nightly.** DuckDB stays the engine.
-- **The benchmark's limits.** One join only, points against 76 polygons. It did
-  not test a polygon-to-polygon join or a join against many complex polygons
-  like the FEMA zones, where Harris showed a much bigger gap. The structures
-  file was not Hilbert-sorted and the bbox prefilter was not used, so both times
-  could be faster.
-- **The morning check** is to be added, and the cold test was done in the other
-  repo and is not repeated here.
+- **The benchmark's limits.** One join only, points against 76 polygons. It
+  did not test a polygon-to-polygon join or a join against many complex
+  polygons like the FEMA zones. The structures file was not Hilbert-sorted
+  and the bbox prefilter was not used, so both times could be faster.

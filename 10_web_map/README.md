@@ -103,13 +103,14 @@ prints.
 | `buildings` | `lake.buildings` | 12 | 397,288 | 13–14 | 20.24 MB |
 | `aoi_outline` | `lake.aoi_outline` | 1 | 1 | 6–14 | 0.08 MB |
 | `unit_timeline` (JSON) | `lake.unit_timeline` | 5 | 1,960 | none | 0.14 MB |
-| `unit_episodes` (JSON) | `lake.unit_episodes` | 11 | 1,150 | none | 0.25 MB |
+| `unit_episodes` (JSON) | `lake.unit_episodes` | 11 | 1,150 | none | 0.29 MB |
 | `storm_summary` (JSON) | `lake.storm_summary` | 5 | 1 | none | 0.0001 MB |
 | `flood_gauges` (JSON) | `lake.flood_gauges` | 5 | 13 | none | 0.0015 MB |
 | `gauge_levels` (JSON) | `lake.gauge_episode_levels` | 5 | 1,690 | none | 0.16 MB |
 | `episode_gauges` (JSON) | `lake.episode_gauge_summary`, `unit_type = 'aoi'` | 11 | 130 | none | 0.03 MB |
 | `gauge_notes` (JSON) | `lake.gauge_notes` | 5 | 1 | none | 0.0001 MB |
 | `nfip_notes` (JSON) | `lake.nfip_notes` | 1 | 1 | none | 0.0000 MB |
+| `outline_notes` (JSON) | `lake.outline_notes` | 2 | 1 | none | 0.0000 MB |
 
 Notes on the table:
 

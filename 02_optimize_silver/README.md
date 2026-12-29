@@ -22,9 +22,8 @@ never touched. Silver is where opinions start:
   polygons are fixed and every row is a MULTIPOLYGON. Rows are never
   dropped.
 
-As with every number in the kit, these are tested starting points, not
-hard rules. The results below show where they paid off on this data and
-where they didn't.
+These numbers are tested starting points, not hard rules. The results below
+show where they paid off on this data and where they didn't.
 
 ## What's in here
 
@@ -120,9 +119,9 @@ NLCD land cover raster (a COG, not GeoParquet).
 script renames any other name (a File Geodatabase's `Shape`, for example).
 None of this area's layers needed that.
 
-**CRS facts from bronze:** FEMA NFHL, census tracts and TIGER counties
-are EPSG:4269, not 4326 as the kit assumes. The 4269 → 4326 transform
-doesn't visibly move coordinates at this scale.
+**CRS facts from bronze:** FEMA NFHL, census tracts and TIGER counties are
+EPSG:4269, not 4326. The 4269 → 4326 transform doesn't visibly move
+coordinates at this scale.
 
 ## Results
 
@@ -187,11 +186,10 @@ noise.
   differs, which would have changed the lake tables of the transformed
   layers on the first nightly run. The script gives the source CRS it
   reads from the bronze file; the skill gives it from the config.
-- **The script and the skill must follow the same rules.** (From the
-  Harris County run, the course example.) The first version of the
-  script always rebuilt the bbox, so it would have made different silver
-  files from the skill's. Testing all layers against the current
-  silver files is what caught that.
+- **The script and the skill must follow the same rules.** (From an earlier
+  run on another area.) The first version of the script always rebuilt the
+  bbox, so it would have made different silver files from the skill's.
+  Testing all layers against the current silver files is what caught that.
 
 ## Not done here
 

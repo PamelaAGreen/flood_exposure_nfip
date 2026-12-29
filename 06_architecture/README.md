@@ -54,9 +54,9 @@ no renderer, and nothing was installed for it.
 
 ## Not done here
 
-- **Target-state diagram and its defence** (the kit's Prompts 4 and 5):
+- **Target-state diagram and its defence**:
   to revisit when there's something to move toward.
-- **Current state of an org system** (the kit's Prompt 3): skipped. There
+- **Current state of an org system**: skipped. There
   is no current org system to draw.
 - **The five named risks are accepted, not fixed.** Provenance after 30
   days is the one to settle before a model depends on the lake.

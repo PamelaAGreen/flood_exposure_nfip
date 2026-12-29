@@ -154,21 +154,13 @@ The lake's history for this build:
 | 10 | Gauge locations refreshed after the filter was widened to tidal and coastal sites: 475 → 507 rows |
 | 11–15 | First nightly test run: FEMA, tracts, counties and gauge daily refreshed once to start the checksum records; row counts unchanged |
 
-**The break-and-recover drill** (from the Harris County run, the course
-example; not re-run for Rhode Island): refreshing the census tracts from a
-broken 10-row file (1,115 → 10 rows, snapshot 10) and rolling back to
-snapshot 9 (snapshot 11) left the mistake on record and the table whole.
-The rollback didn't rewrite history: the mistake snapshot is still on
-record and can still be queried.
-
 ## Lessons
 
-- **A catalog protects how data is written, not whether it's right.**
-  (From the Harris County run, the course example.) The 10-row load was a
-  perfectly valid commit. Catching it took the row-count
-  check in the refresh report, and fixing it took time travel. The script
-  now checks the row count before committing, so a load like that is
-  refused rather than undone.
+- **A catalog protects how data is written, not whether it's right.** (From
+  an earlier run on another area.) A 10-row load was a perfectly valid
+  commit. Catching it took the row-count check in the refresh report, and
+  fixing it took time travel. The script now checks the row count before
+  committing, so a load like that is refused rather than undone.
 - **Every refresh writes a full new copy.** `CREATE OR REPLACE` writes the
   whole table into `data/lake/` again, and older snapshots keep the old
   files. Refreshing every table nightly would add up to the size of the

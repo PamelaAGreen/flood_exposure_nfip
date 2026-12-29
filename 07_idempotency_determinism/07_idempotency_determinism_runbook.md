@@ -4,8 +4,7 @@ Earlier versions of this runbook, including work on sources later removed, are i
 
 The prompts I ran, in order. See `README.md` in this folder for the audit,
 the design and the results, and the header of
-`transform/10_structures_master.sql` for the design as recorded. The kit's
-numbering is kept; Prompt 6 and the cold-test solution are still to be added.
+`transform/10_structures_master.sql` for the design as recorded.
 
 Rhythm: paste one prompt at a time, read what comes back, and don't move on
 until the current one lands. Steps that write (a rebuild, a drop, a commit)
@@ -19,12 +18,6 @@ wait for my word.
 - The `mgis` environment active. Nothing here needs new installs.
 
 ---
-
-## Prompt 0 — Prime
-
-The kit starts with a prime: read the idempotency skill, then answer in four
-lines. Not run separately for this repo; the concepts were covered in the
-Harris run.
 
 ## Prompt 1 — The audit, and the fixes
 
@@ -41,10 +34,7 @@ Pay special attention to:
 - the usgs_gauge_daily merge (it keeps existing rows and adds the
   last 90 days): is it keyed on (time_series_id, time), and what
   stops a rerun from duplicating rows, including duplicate or NULL
-  keys inside a download? For reference, the Harris repo
-  (~/Desktop/Career/Python/spatial_pipeline_agent) fixed this in
-  commit "Gauge daily: fail on duplicate or NULL keys in a download";
-  say whether this repo has that fix.
+  keys inside a download?
 - fema_nfhl: it downloads one ZIP per AOI county and combines them,
   then silver merges same-ID rows. Is the combine and the merge safe
   to rerun?
@@ -53,10 +43,10 @@ Classify, report the table, fix nothing yet.
 ```
 
 **Should happen:** a table (step, class, safe to rerun, why) that comes from
-reading the step scripts, not the wrapper names. Almost everything is a replace
-and safe. The gauge daily merge is keyed on `(time_series_id, time)` but has no
-check for NULL or duplicate keys in a download, and this repo does not have the
-Harris fix. FEMA's combine and merge are safe. The agent changes nothing.
+reading the step scripts, not the wrapper names. Almost everything is a
+replace and safe. The gauge daily merge is keyed on `(time_series_id, time)`
+but has no check for NULL or duplicate keys in a download. FEMA's combine
+and merge are safe. The agent changes nothing.
 
 The agent also checked the data: bronze and silver gauge daily were clean
 (182,885 rows, 0 NULL keys, 0 duplicate keys), so the holes were latent, not
@@ -99,7 +89,7 @@ file bytes). Say IDEMPOTENT or DRIFT FOUND.
 Then, after the commands were shown:
 
 ```
-Go, with the backup. One correction: PID 13050 is the Harris repo's
+Go, with the backup. One correction: PID 13050 is another project's
 own flow, deployment "nightly", not "nightly-ri"; the Prefect UI shows
 both. Don't touch it.
 ```
@@ -107,7 +97,7 @@ both. Don't touch it.
 **Should happen:** the agent shows the commands first (a backup of bronze,
 silver, catalog and lake into the scratchpad, a read-only snapshot script, the
 two runs, the comparison), then runs them. One process runs from this repo and
-one from the Harris repo, so they are not a collision.
+one from another project, so they are not a collision.
 
 **Should happen, the result:** `IDEMPOTENT`. Before to run 1 differs only in the
 lake snapshot id (23 to 24). Run 1 to run 2 differs in nothing. Run 2 logs every
@@ -119,12 +109,12 @@ layer "unchanged" and rebuilds nothing. Counts and column hashes, not bytes.
 
 ```
 1. Apply the wiring, including the run_nightly.sh header comment.
-2. Add a skip to transform.sh, as in my Harris repo: fingerprint each
+2. Add a skip to transform.sh: fingerprint each
    transform (a hash of its SQL file plus the data-file list of every
    lake table it reads), record it in
    data/catalog/transform_checksums.tsv, rebuild only if it differs,
    was never recorded or the output table is missing, and support
-   --force. Also move transform.sh to the repo root, as in Harris.
+   --force. Also move transform.sh to the repo root.
 3. Fix the transform.sh template in
    .claude/skills/07-add-a-transform/SKILL.md: replace the .read
    line with the $(cat "$f") approach.
@@ -189,24 +179,13 @@ total val_struct for in_aoi true against all rows.
 $173.39B of $241.41B for true. I said `promote` with the header text proposed,
 and the commit was "Structures master: in_aoi flag for the AOI counties".
 
-**Adaptation:** the kit's example adds a tract area. I ran two sandboxes
-instead of one, each on a real question about the data.
+**Adaptation:** I ran two sandboxes, each on a real question about the data.
 
 ## Prompt 6 — The morning habit, still running
 
 ```
 /04-check-last-night
 ```
-
-## Prompt 7 — Cold-test rehearsal (you, no agent)
-
-Blank terminal: one transform file with design comments and
-`CREATE OR REPLACE`, run twice, identical state shown, grain check clean. Ten
-minutes. The property is the skill; the proof is two runs and a diff.
-
-### My solution
-
-To be added.
 
 ## Prompt 8 — Commit
 

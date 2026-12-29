@@ -4,8 +4,7 @@ Earlier versions of this runbook, including work on sources later removed, are i
 
 The prompts I ran, in order. See `README.md` in this folder for what was
 deferred, and `docs/architecture.mmd` and
-`docs/architecture-decisions.md` for the results. The kit's numbering is
-kept; Prompts 3 to 5 were not run (see `README.md`).
+`docs/architecture-decisions.md` for the results.
 
 Rhythm: paste one prompt at a time, and answer the interview from what
 actually exists in the repo.
@@ -46,8 +45,7 @@ the lake, engines, delivery, the tier. My answers are in
 - **Sources:** all external and public; I produce none.
 - **Workloads:** all analytical. Transactional none, serving none.
 - **Lake:** real paths and the `lake.silver_*` tables; gold none.
-- **Engines:** each with its reason, including that the engines came from
-  the course.
+- **Engines:** each with its reason.
 - **Delivery:** only me, running ad hoc queries in the DuckDB UI.
 - **The tier:** it stops at the lake.
 
@@ -87,14 +85,3 @@ Stage and commit docs/: architecture.mmd and architecture-decisions.md.
 Message: "Architecture: diagram, decision log and named risks". Plan
 first, then push.
 ```
-
-**Adaptations:** two files, not three diagrams and three logs, and a push
-(the kit says no push).
-
-## Cold-test rehearsal (a note)
-
-Prompt 6 in the kit has no agent and no notes. On paper or a whiteboard,
-ten minutes, out loud: five zones for a system I know, every engine
-traced to a workload, and an answer ready for "why?" on every box. A
-box that can't survive "why?" isn't mine yet. Nothing from it is saved in
-the repo.
