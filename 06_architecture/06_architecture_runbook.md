@@ -1,9 +1,9 @@
 # 06 — Architecture: Runbook
 
-*Note: the `06-defend-the-architecture` skill was later removed.*
+Earlier versions of this runbook, including work on sources later removed, are in the git history.
 
-The prompts I ran, in order. See `README.md` in this folder for the
-verdict and what was deferred, and `docs/architecture.mmd` and
+The prompts I ran, in order. See `README.md` in this folder for what was
+deferred, and `docs/architecture.mmd` and
 `docs/architecture-decisions.md` for the results. The kit's numbering is
 kept; Prompts 3 to 5 were not run (see `README.md`).
 
@@ -12,8 +12,7 @@ actually exists in the repo.
 
 ## Setup (once)
 
-- Skills at `.claude/skills/06-draw-the-architecture/` and
-  `06-defend-the-architecture/`.
+- Skill at `.claude/skills/06-draw-the-architecture/`.
 - Steps 01–05 work, so there is a real system to draw.
 
 ---
@@ -44,9 +43,9 @@ answer from what actually exists in this repo.
 the lake, engines, delivery, the tier. My answers are in
 `docs/architecture-decisions.md`. The ones that shaped the diagram:
 
-- **Sources:** all eight external and public; I produce none.
+- **Sources:** all external and public; I produce none.
 - **Workloads:** all analytical. Transactional none, serving none.
-- **Lake:** real paths and the eight `lake.silver_*` tables; gold none.
+- **Lake:** real paths and the `lake.silver_*` tables; gold none.
 - **Engines:** each with its reason, including that the engines came from
   the course.
 - **Delivery:** only me, running ad hoc queries in the DuckDB UI.
@@ -80,31 +79,6 @@ Change nothing else.
 
 The agent also added `SV ~~~ D1`, which I hadn't asked for; without it
 Delivery sits in the same column as Serving.
-
-## Prompt 2 — Defend it
-
-```
-/06-defend-the-architecture
-
-Question the Rhode Island pipeline diagram. Go hard.
-```
-
-**Should happen:** 7 to 10 questions on my own diagram, one at a time,
-and a verdict (held, wobbled, named risks). I got nine, on: the failed
-night, a silent schema change, Prefect against cron, 10x scale, why
-there is no gold, overlapping runs, provenance for a model, the cheapest
-box, and DuckLake's reasons.
-
-If it starts suggesting fixes, say "name the risk, don't fix it." That
-didn't happen here.
-
-Then the named risks went into the log:
-
-```
-Add the five named risks to docs/architecture-decisions.md in my words,
-under a "Named risks (accepted)" heading with today's date. Change
-nothing else.
-```
 
 ## Prompt 3 — Commit
 

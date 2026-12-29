@@ -1,13 +1,7 @@
 # 05 — Data Contracts and the Gate
 
-*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
-
-*Note: the `05-wire-the-gate` skill was later removed; the gate it wired in is still part of the nightly run.*
-
 Promise what each silver table looks like, test those promises every
-night, and refuse to refresh the lake when one is broken. Builds on the
-contracts kit from
-[Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/).
+night, and refuse to refresh the lake when one is broken.
 
 ## The idea
 
@@ -39,23 +33,19 @@ bad, but the lake only ever receives data that kept its promises.
 
 Used by this step (elsewhere in the repo):
 
-- `contracts/`: one YAML contract per silver table (eight).
-  *Update 2026-12-23: ten contracts now; `silver_usa_structures` and
-  `silver_census_cb_counties` were added in step 10, and the Overture row
-  floor below is from the first build (see [`10_web_map/`](../10_web_map/)).*
+- `contracts/`: one YAML contract per silver table.
 - `checks.sh` (repo root): the gate. Read-only, except for quarantine
   copies in `data/quarantine/`.
 - `run_nightly.sh` and `nightly_flow.py` (repo root): both run
   `./checks.sh` between optimize and refresh.
-- `.claude/skills/05-write-a-contract/`, `05-run-the-gate/`,
-  `05-wire-the-gate/`: the agent skills. `05-run-the-gate` was changed
-  to skip the geometry checks for tables with no geometry.
+- `.claude/skills/05-write-a-contract/`, `05-run-the-gate/`: the agent
+  skills. `05-run-the-gate` was changed to skip the geometry checks for
+  tables with no geometry.
 
-## The eight contracts
+## The contracts
 
 | Table | Row floor | Max age | Extent slack | Notes |
 |---|---|---|---|---|
-| `silver_overture_buildings` | 598,000 | 70 days | 0.05° | about 95% of 630,131; release is pinned by hand; Overture deletes releases after about 65 days |
 | `silver_fema_nfhl` | 7,511 | 400 days | 0.05° | about 90% of 8,346; the portal URLs fetch the newest county releases; the max age is a starting guess |
 | `silver_census_tracts` | 250 (exact) | 10 years | 0.05° | frozen 2020 vintage |
 | `silver_tiger_counties` | 5 (exact) | 10 years | 0.05° | one row per `county_fips` entry in `_aoi.yaml`; the AOI box came from these counties |
@@ -71,15 +61,12 @@ downstream work joins on (for example `GEOID` for tracts and counties,
 
 ## Decisions
 
-**Floors are as tight as each source allows.** Matt's 80% is a starting
-guess for a table you don't know yet. Some tables are known: Overture's
-count in the AOI didn't change across its last three releases (630,131 in
-each of `2026-09-23.0`, `2026-09-23.1` and `2026-10-21.0`), so its floor is
-95%; the frozen tables (tracts, counties, HUC12) can't change at all, so
-their floors are exact. FEMA, NSI and the gauge locations are less known:
-about 90%, marked as starting guesses. A floor that trips on good data
-costs little: the lake keeps last night's data, and the floor is a
-one-line edit.
+**Floors are as tight as each source allows.** 80% is a starting guess
+for a table you don't know yet. Some tables are known: the frozen tables
+(tracts, counties, HUC12) can't change at all, so their floors are exact.
+FEMA, NSI and the gauge locations are less known: about 90%, marked as
+starting guesses. A floor that trips on good data costs little: the lake
+keeps last night's data, and the floor is a one-line edit.
 
 **Freshness measures the silver file's age, not the source's release
 date.** Silver is only rebuilt when bronze changes, so for most tables
@@ -87,7 +74,7 @@ the check really asks "has the source published anything lately?"
 
 **A freshness failure stops the whole nightly run,** including gauge
 daily, which gets new data every night. So limits are long wherever a
-failure would only be a reminder: 70 days for Overture (not 45), 400 days
+failure would only be a reminder: 400 days
 for FEMA and the gauge locations, 730 days for NSI, and 10 years for
 frozen data, where the clause exists only because the gate requires one. Gauge daily is the one table with a tight
 limit: 26 hours allows one skipped rebuild, and two skipped nights in a
@@ -143,7 +130,7 @@ the `contract gate` step, with the rule named in the run log.
 
 | Run | How | Result |
 |---|---|---|
-| Gate by hand | `./checks.sh` | green: 8 contracts, 62 PASS, 3 SKIP (gauge daily's geometry checks), 0 FAIL, exit 0; nothing quarantined |
+| Gate by hand | `./checks.sh` | green: 3 SKIP (gauge daily's geometry checks), 0 FAIL, exit 0; nothing quarantined |
 | Nightly test run | Prefect `--once` | green; `contract gate` took about 4 s, between optimize and refresh lake |
 
 **From the Harris County run (the course example):**
@@ -177,7 +164,7 @@ was byte-identical to the original, so the lake saw no change.
   10 years was chosen; showing the line caught it.
 - **The CRS promise is enforced by the extent check.** `checks.sh` never
   reads `geometry.crs`; a wrong CRS fails extent instead.
-- **Test the failure path on purpose.** Matt's drill only breaks the row
+- **Test the failure path on purpose.** The volume drill only breaks the row
   count, which never writes a quarantine file. A second, row-level break
   tested the quarantine copy.
 
@@ -188,7 +175,5 @@ was byte-identical to the original, so the lake saw no change.
   starting guesses.
 - **Quarantine files are named by date,** so a second failure on the same
   day overwrites the first.
-- **Overture's release is pinned by hand.** Ingest could pick the newest
-  release itself (the ingest script's `latest` command finds it).
 - **2030 census tracts** will go in a new table with its own contract,
   next to the 2020 table, when they're released.

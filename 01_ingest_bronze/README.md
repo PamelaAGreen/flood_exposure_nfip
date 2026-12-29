@@ -1,11 +1,7 @@
 # 01 — Ingest Bronze
 
-*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
-
 Land every source raw, with the simplest tool that works for each one,
-described by one small YAML config per pipeline. Builds on the no-fuss
-ingest kit from [Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/),
-extended with five sources of my own for natural hazard analysis.
+described by one small YAML config per pipeline.
 
 ## The idea
 
@@ -42,8 +38,7 @@ Used by this step (elsewhere in the repo):
 - `.claude/skills/01-add-a-pipeline/` and `01-run-a-pipeline/`
 - `configs/`: `_template.yaml`, `_aoi.yaml`, and one config per source
 - `scripts/01_ingest_bronze.sh`: lands every layer without the agent
-  (`list`, `all`, `<layer>`, plus `latest`, `themes`, `describe` and
-  `preview` for Overture), reading every value from the configs
+  (`list`, `all`, `<layer>`), reading every value from the configs
 - `ingest.sh` (repo root): the nightly step script, which calls
   `01_ingest_bronze.sh` for each nightly layer
 
@@ -68,9 +63,6 @@ from `_aoi.yaml`. For every layer it:
   sourced). Copy `.env.example` to `.env` and add your key; `.env` is
   gitignored. Without a key, the API allows only a few requests an hour.
 
-Configs 07 and 08 (Matt's Python rasters) are listed but not run; they
-need extra packages and fixes first.
-
 ## Tools
 
 Three binaries, all in the `mgis` mamba environment: `ogr2ogr` / GDAL
@@ -86,17 +78,10 @@ All on the Rhode Island AOI (state 44, five counties; the box in
 `configs/_aoi.yaml`). Rows are from the first Rhode Island build,
 2026-10-29. Layers 12, 13 and 14 are run by hand, not nightly.
 
-*Update 2026-12-23: the Overture pin moved to release 2026-12-16.0 (634,530
-rows) after 2026-10-21.0 was removed from S3, and configs 16 (USA Structures)
-and 17 (Census cartographic boundary counties) were added by hand; see
-[`10_web_map/`](../10_web_map/).*
-
 | # | Layer | Source | Tool | Native CRS | Rows | Approx. time |
 |---|---|---|---|---|---|---|
-| 01 | overture_buildings (release 2026-10-21.0) | Overture Maps (S3) | duckdb | 4326 | 630,131 | 1.5 min |
 | 03 | fema_nfhl (one ZIP per county) | FEMA National Flood Hazard Layer | curl + ogr2ogr + duckdb | 4269 | 8,347 | 1–2 min |
 | 04 | census_tracts | Census TIGER | ogr2ogr | 4269 | 250 | 1 s |
-| 05 | usfs_wildfire | USFS Wildfire Risk to Communities | duckdb | table | 5 | 1 s |
 | 06 | tiger_counties | Census TIGER | ogr2ogr | 4269 | 5 | 6 s |
 | 09 | usgs_gauge_locations | USGS Water Data OGC API | ogr2ogr | 4326 | 507 | 4 s |
 | 10 | usgs_gauge_series_catalog | USGS Water Data OGC API | ogr2ogr | table | 391 | 2 s |
@@ -108,16 +93,13 @@ and 17 (Census cartographic boundary counties) were added by hand; see
 **About the times.** They are approximate, rounded from timestamps on
 2026-10-29, and they include the download. The nightly layers come from
 one clean pass of the nightly flow, where every layer is re-downloaded and
-the unchanged file is kept: about 165 seconds for the whole ingest (the
-FEMA download took 66 s in that pass and 109 s in the one before).
+the unchanged file is kept (the FEMA download took 66 s in that pass and
+109 s in the one before).
 `ingest_bronze.log` records only when each layer finished, and the first
 build ran one command at a time with pauses between them, so its gaps are
 only upper bounds: the two "up to 1 min" figures are those gaps. The NSI
 download size and the land cover time weren't recorded in this build; they
 will be on the next by-hand run.
-
-01 and 03–06 are Matt's; 09–14 are mine. Matt's raster pipelines (Landsat heat,
-nClimGrid) are left for later.
 
 ## Decisions for my layers
 
@@ -230,16 +212,8 @@ local source you have access to:
   before writing one bronze file. One ID repeats inside Providence County
   (`44007C_3901`, two rows with different geometry); bronze keeps both and
   logs it, and silver merges them.
-- **Overture removes old releases from S3.** The pinned `2026-08-19.0`
-  disappeared, and the run failed with "No files found". The release
-  stays pinned in config 01 on purpose, so data only changes when you
-  decide; `01_ingest_bronze.sh latest` lists the releases still there,
-  and a missing release now fails with a message naming the newest one.
-  In Rhode Island, moving from `2026-09-23.1` to `2026-10-21.0` changed
-  nothing in the AOI: both releases have 630,131 buildings with the same
-  IDs and the same 26 columns (`2026-09-23.0` has the same count).
 - **The same source usually gives the same file.** In the first
-  nightly-style run in Rhode Island, seven of the eight nightly layers
+  nightly-style run in Rhode Island, the nightly layers
   came back byte-identical; the gauge series catalog changed once and was
   identical on the second pass. That is what lets the script skip
   unchanged layers.
@@ -274,6 +248,5 @@ local source you have access to:
 ## Not done here
 
 Cleaning and type casting (silver), geometry repair (the FEMA layer has
-14 invalid geometries in bronze, the other polygon layers none), the NLCD
-raster's place in the silver layer, and Matt's Python raster pipelines
-(07, 08).
+14 invalid geometries in bronze, the other polygon layers none), and the
+NLCD raster's place in the silver layer.

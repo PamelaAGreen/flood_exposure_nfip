@@ -1,5 +1,7 @@
 # 04 — Pipeline Orchestration: Runbook
 
+Earlier versions of this runbook, including work on sources later removed, are in the git history.
+
 The prompts, in order. See `README.md` in this folder for the three
 primitives, the decisions behind these prompts, and the results.
 
@@ -146,7 +148,7 @@ run_nightly.sh in the repo as the rung-one version.
 
 ```bash
 mamba activate mgis
-cd ~/Desktop/Career/Python/natural_hazard_pipeline
+cd ~/Desktop/Career/Python/flood_exposure_nfip
 python3 nightly_flow.py
 ```
 
@@ -305,8 +307,8 @@ crontab -l
 
 ```
 Commit and push the week's work:
-- Stage the step scripts, run_nightly.sh, nightly_flow.py,
-  requirements.txt and .gitignore if they've changed. Nothing in data/,
+- Stage the step scripts, run_nightly.sh, nightly_flow.py
+  and .gitignore if they've changed. Nothing in data/,
   logs/ or cold_test/ (check logs/ is in .gitignore).
 - Commit message: "Nightly runs: cron and Prefect, same pipeline,
   loud failures"

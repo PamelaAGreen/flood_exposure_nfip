@@ -1,5 +1,7 @@
 # 03 — Build the Data Lake: Runbook
 
+Earlier versions of this runbook, including work on sources later removed, are in the git history.
+
 The prompts, in order. See `README.md` in this folder for what the lake
 is, the decisions behind these prompts, and the results.
 
@@ -40,22 +42,22 @@ own formats, not table catalogs.
 ```
 /03-set-up-ducklake
 
-Register all eight silver files (seven vector layers and the gauge daily
+Register all silver files (the vector layers and the gauge daily
 table). Add data/catalog/ and data/lake/ to .gitignore if they're not
 there.
 ```
 
-**Should happen:** the plan, then one command with eight `CREATE TABLE`
+**Should happen:** the plan, then one command with the `CREATE TABLE`
 lines, then the verify table: file rows vs lake rows matching for all
-eight (250 / 8,346 / 630,131 / 5 / 500,844 / 182,462 / 507 / 76), plus
-the first snapshots.
+(250 / 8,346 / 5 / 500,844 / 182,462 / 507 / 76), plus the first
+snapshots.
 
 **Check yourself:** table names match file names exactly.
 
 ## Prompt 2 — Life with names
 
 ```
-Using the lake catalog, show me: total buildings, total structures, and
+Using the lake catalog, show me: total structures, and
 the five biggest flood zones by area from silver_fema_nfhl. Table names
 only — if any query touches a file path in data/, stop and redo it.
 ```
@@ -64,7 +66,7 @@ only — if any query touches a file path in data/, stop and redo it.
 in km², because the `CLAUDE.md` rule makes Claude transform to
 `measure_crs`.
 
-**Expect:** 630,131 buildings and 500,844 structures; the five biggest
+**Expect:** 500,844 structures; the five biggest
 zones are X (2,451.97 km²), AE (168.60), VE (142.93), A (142.24) and
 OPEN WATER (31.07).
 
@@ -90,13 +92,13 @@ GROUP BY fld_zone
 ORDER BY zones DESC;
 ```
 
-**Should happen:** all eight `lake.silver_*` tables in the sidebar, and
+**Should happen:** all `lake.silver_*` tables in the sidebar, and
 the flood-zone summary in km².
 
 **To quit:** close the browser tab, then type `.quit` in the terminal.
 For a terminal session without the UI, use `scripts/lake.sh`.
 
-## Prompt 2.6 — The same query, Matt's original
+## Prompt 2.6 — The same query
 
 ```sql
 SELECT fld_zone, count(*) AS zones, round(sum(ST_Area(geometry)), 6) AS total_area

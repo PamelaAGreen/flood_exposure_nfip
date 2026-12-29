@@ -1,6 +1,6 @@
 # 10 — Web Map: Runbook
 
-*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
+Earlier versions of this runbook, including work on sources later removed, are in the git history.
 
 The prompts I ran, in order. See `README.md` in this folder for the facts, the
 design and the results; the card `cards/10-card-pmtiles.md`, the config
@@ -595,7 +595,7 @@ separate scale whose colors are not comparable. The agent noted the long hint is
 about five lines on a phone, which pushes the controls down, and offered a "?"
 toggle. Nothing committed.
 
-## Prompt 16 — Name the NSI points, commit, and the facts for a buildings layer
+## Prompt 16 — Name the NSI points and commit
 
 ```
 1. Rename the structures layer in the map so it's clearly NSI point
@@ -605,33 +605,11 @@ toggle. Nothing committed.
 
 2. Commit and push the part 1 map files and scripts/serve_web.py with
    the message "Map: subbasin choropleth, flood bands, layer toggles".
-
-3. Then read-only facts for a buildings layer (Overture building
-   outlines with NSI attributes):
-   - How many Overture buildings in lake.silver_overture_buildings fall
-     in the AOI counties (use the county polygons, not the bounding
-     box), and their total vertex count.
-   - Of those, how many have at least one NSI point in
-     lake.structures_master (by building_id), and how many have none.
-   - How many buildings have 2 or more NSI points, and the largest
-     count.
-   - How many NSI points (in_aoi, not is_phantom) have no building_id.
-   - An estimate of the PMTiles size for the buildings at zoom 13-14,
-     from a test build of one county into data/_tmp/ (then delete it).
-   Don't create any files outside data/_tmp/.
 ```
 
-**Should happen:** three things. (1) The toggle and the legend read "NSI
+**Should happen:** two things. (1) The toggle and the legend read "NSI
 structures (points)" from one label in `config.js`. (2) The map files and
-`scripts/serve_web.py` were committed as `738558a`. (3) Read-only facts, as they
-stood with the Overture buildings at that time: 440,932 buildings in the AOI
-counties (3,077,048 vertices), 327,517 with at least one NSI point and 113,415
-with none, 16,290 with two or more points (the most on one building, 47), and
-11,109 NSI points with no `building_id`. A test build of Providence County
-alone, the densest, (203,292 buildings) came to 9.12 MB with attributes, so the
-agent scaled it to about 19.8 to 20.5 MB for the whole AOI, with a largest tile
-of 339 KB, and deleted the test files. Later prompts changed these numbers:
-Prompt 20 shows how far off the estimate was.
+`scripts/serve_web.py` were committed as `738558a`.
 
 ---
 
@@ -639,97 +617,7 @@ Prompt 20 shows how far off the estimate was.
 
 `lake.buildings`, the flood band from the outline under FEMA's any-part rule,
 the point-based band kept for comparison, the 1 m sensitivity, and the layer on
-the map. All of Part 4 was built on Overture outlines; Part 6 switches the table
-to USA Structures with the same design.
-
-## Prompt 17 — Buildings with two or more NSI points, read-only
-
-```
-Read-only, don't create anything: for Overture buildings with 2 or
-more NSI points (in_aoi, not is_phantom, joined by building_id in
-lake.structures_master):
-- how many have points with more than one distinct occtype, and how
-  many with more than one distinct base occtype (the part before the
-  first '-');
-- the 10 most common combinations of base occtypes in those
-  buildings, with counts;
-- how many mix residential (RES) with non-residential codes;
-- 3 example buildings with mixed base codes: the Overture id and
-  class, and each point's fd_id, occtype and val_struct.
-```
-
-**Should happen:** no files created. At the time, 16,284 buildings had two or
-more in-AOI, non-phantom points. 13,917 (85.5%) had more than one distinct
-`occtype`, 12,302 (75.5%) more than one base `occtype`, and 7,199 mixed
-residential (RES) with a non-residential code. The most common combination of
-base codes was `RES1` alone (2,975), then `RES3A` (575) and `RES1` with `RES3A`
-(547). The agent drew the design conclusion: taking one point's `occtype` would
-mislabel three quarters of the shared buildings, so the layer needs a rule to
-combine points.
-
-## Prompt 18 — The buildings table
-
-```
-/07-add-a-transform
-
-transform/40_buildings.sql, table lake.buildings. Grain: one row per
-Overture building in the AOI counties (grain key: the Overture id),
-from lake.silver_overture_buildings. A building touching two counties
-is one row. AOI counties: the county polygons in
-lake.silver_tiger_counties for the county_fips in configs/_aoi.yaml
-(copied by hand, as with in_aoi; say so in the header).
-
-NSI attributes come from lake.structures_master, only in_aoi and not
-is_phantom points, joined by building_id. For buildings with several
-points:
-- n_nsi: number of points; val_struct, val_cont, pop2amu65,
-  pop2amo65, pop2pmu65, pop2pmo65: sums.
-- flood_band: the highest risk among the points (SFHA, then 0.2 PCT,
-  then OUTSIDE).
-- use_type: 'Residential' if every point's base occtype (the part
-  before the first '-') starts with RES, 'Non-residential' if none
-  does, 'Mixed' otherwise.
-- occ_codes: the distinct base occtypes, sorted and comma-separated
-  (for example 'COM4, RES1').
-- main_occtype: the occtype of the point with the largest val_struct
-  (ties: lowest fd_id).
-Buildings with no NSI point: n_nsi 0, the other NSI columns NULL,
-matched false.
-
-Columns: id, class (Overture), matched, n_nsi, use_type, occ_codes,
-main_occtype, flood_band, val_struct, val_cont, the four population
-columns, geometry.
-
-Record the design in the header: the grain; the combining rules and
-why (highest risk because a planner needs to know if any part of a
-building is in the 100-year zone; use_type and occ_codes because 75%
-of shared buildings mix occupancy types, mostly mixed use, as NSI
-splits a shared footprint into one point per occupancy); and that NSI
-points with no building (11,109) stay on the NSI points layer.
-
-Run ./transform.sh. Show me:
-- the grain check: rows = distinct id = 440,932;
-- matched 327,517 and unmatched 113,415;
-- sum of n_nsi = in_aoi, non-phantom NSI points with a building_id,
-  by query;
-- buildings by use_type, and by flood_band with total val_struct.
-Then commit and push with the message "Transform: buildings with NSI
-attributes".
-```
-
-**Should happen:** `transform/40_buildings.sql` with my design in the header
-(grain, county codes copied by hand from `configs/_aoi.yaml`, the combining
-rules and why), and `lake.buildings` built by `./transform.sh` as snapshot 97,
-committed as `bdc216f`. At the time: 440,932 rows = 440,932 distinct `id`;
-327,474 matched and 113,458 unmatched; the sum of `n_nsi` equal to the in-AOI,
-non-phantom points with a `building_id`, 349,422, by query. The agent did not
-run the double run the skill asks for, because `--force` would also rebuild the
-other three tables.
-
-**Adaptation:** the counts I had typed (327,517 and 113,415) counted a building
-as matched if any row in `structures_master` pointed at it; my own spec uses
-only in-AOI, non-phantom points, which gives 327,474. 43 buildings explain the
-difference.
+the map. Part 6 switches the table to USA Structures with the same design.
 
 ## Prompt 19 — The outline-based flood band, dev first
 
@@ -760,7 +648,7 @@ huc12_occupancy still count NSI points, so building-level and
 subbasin totals differ.
 
 Dev first. In the diff, show:
-- the grain check (440,932) and that no other column changed apart
+- the grain check and that no other column changed apart
   from the rename;
 - a cross-tab of flood_band against flood_band_nsi for matched
   buildings, with counts and total val_struct;
@@ -781,33 +669,17 @@ Dev first. In the diff, show:
 After reading the diff I said:
 
 ```
-Promote. Add to the header one line on sensitivity: shrinking each
-outline inward by 1 m (EPSG:5070) still leaves 96.1% of SFHA
-buildings and 97.3% of 500-year buildings touching the zone, so about
-4% depend on a marginal touch. Then run ./transform.sh once, show me
+Promote. Then run ./transform.sh once, show me
 the grain check, drop lake.dev_buildings, and commit and push with
 the message "Buildings: flood band from the outline (FEMA any-part
 rule), point band kept for comparison".
 ```
 
 **Should happen:** the agent used `lake.dev_buildings`, so the real table and
-transform did not change until I promoted. Dev build 11.5 s; the 1 m sensitivity
-test took 2 min 18 s and ran in memory. At the time: grain 440,932 = 440,932; no
-other column changed (row-by-row compare, geometry included); among 327,474
-matched buildings, 15,034 were in the SFHA by outline against 12,393 by points;
-points missed 2,664 buildings that the outline puts in the SFHA ($4.51 billion,
-12,719 people at night, 24,954 by day) and 3,014 that the outline puts in the
-500-year (SFHA plus 0.2 PCT) and the points put outside both; and shrinking each
-outline 1 m inward still left 96.1% of SFHA buildings and 97.3% of 500-year
-buildings touching the zone. After "promote", `./transform.sh` rebuilt only
+transform did not change until I promoted. No other column changed (row-by-row
+compare, geometry included). After "promote", `./transform.sh` rebuilt only
 `lake.buildings` (snapshot 99), `dev_buildings` was dropped, and the commit is
 `13fc903`.
-
-**Adaptation:** my first sensitivity run showed 100% at every step in the
-500-year column. That was a bug in the agent's counter, fixed before the table
-above was written. The agent also changed my wording slightly: 97.3% leaves
-2.7%, not 4%, so the header says about 4% of SFHA buildings and 3% of 500-year
-buildings depend on a marginal touch.
 
 ## Prompt 20 — Buildings in the web export
 
@@ -819,8 +691,7 @@ buildings depend on a marginal touch.
      pop2amu65, pop2amo65, pop2pmu65, pop2pmo65. PMTiles, layer
      buildings.
    - cards/10-card-pmtiles.md: a buildings section: zoom 13-14, every
-     building kept at zoom 14, no drop flags (the Providence test
-     build fit without them), 50 MB target. Use the same documented
+     building kept at zoom 14, no drop flags, 50 MB target. Use the same documented
      sub-pixel rule as flood zones if any building is missing at zoom
      14.
    - The script's card settings to match.
@@ -844,16 +715,10 @@ seen it.
 `configs/_web.yaml`, a card section (zoom 13 to 14, no flags, every building
 kept at zoom 14, 50 MB target, the same sub-pixel rule as the flood zones) and
 matching script settings; the agent chose a ceiling of 100 allowed misses, as
-for the flood zones, and said so. Part 2 ran `/10-export-web-layers buildings`:
-440,932 = 440,932 rows; 440,930 features at zoom 14 plus 2 `ALLOWED` misses
-(0.95 m² and 0.64 m², no structure inside); 48.31 MB (50,658,074 bytes), under
-the 50 MB target with 2.1 MB to spare. The `matched` column came through as a
-real boolean (`true` and `false`, not strings), the numbers as numbers, and
-tippecanoe leaves out NULL values, so the map has to treat a missing field as
-empty. Tippecanoe printed twelve tile-size messages: six dense zoom-13 tiles in
-Providence went over 500 KB, up to 898 KB, and had their coordinate detail
-reduced until they fit (no feature lost, but coarser outlines). The card's
-estimate had been about 20 MB.
+for the flood zones, and said so. Part 2 ran `/10-export-web-layers buildings`.
+The `matched` column came through as a real boolean (`true` and `false`, not
+strings), the numbers as numbers, and tippecanoe leaves out NULL values, so the
+map has to treat a missing field as empty.
 
 ## Prompt 21 — Trim the columns
 
@@ -879,14 +744,12 @@ Commit and push in two commits:
 ```
 
 **Should happen:** `id`, `main_occtype` and `val_cont` came out of the layer's
-entry (they stay in `lake.buildings`), and the layer was rebuilt: 21.48 MB
-(22,519,352 bytes) against 48.31 MB, a 56% saving, with the largest zoom-13 tile
-at 378,571 bytes and the largest zoom-14 tile at 141,922, and no tile over 500
-KB, so no message and no coarsening. The card's buildings section was rewritten
-with the real numbers and the reason the three columns are out. The agent named
-the cost: a clicked building can no longer be traced back to the lake by its ID,
-and the popup shows `occ_codes` and `use_type`, not one occupancy type. Two
-commits: `ba7f6c8` (config, card, script, skill) and `e447fe7` (the tiles).
+entry (they stay in `lake.buildings`), and the layer was rebuilt. The card's
+buildings section was rewritten with the real numbers and the reason the three
+columns are out. The agent named the cost: a clicked building can no longer be
+traced back to the lake by its ID, and the popup shows `occ_codes` and
+`use_type`, not one occupancy type. Two commits: `ba7f6c8` (config, card,
+script, skill) and `e447fe7` (the tiles).
 
 ## Prompt 22 — Buildings on the map
 
@@ -900,7 +763,7 @@ buildings). Keep the settings in config.js.
    buildings outside both. Buildings with matched = false are grey,
    whatever their band. Use the same red and orange as the NSI
    points.
-2. Layer toggle "Buildings (Overture outlines)", on by default, with a
+2. Layer toggle "Buildings", on by default, with a
    note "zoom 13 and closer". Keep the "NSI structures (points)"
    toggle as it is, off by default, so the two can be compared.
 3. Legend entries for the four building colors.
@@ -909,11 +772,9 @@ buildings). Keep the settings in config.js.
      as "NSI point method: outside" ; use type, occupancy codes,
      number of NSI structures, structure value, night and day
      population (under and over 65);
-   - unmatched: "No NSI record", the Overture class if it has one,
+   - unmatched: "No NSI record", the class if it has one,
      and its flood band.
    Tiles leave out empty values, so treat any missing field as empty.
-5. Add the attribution "Overture Maps Foundation, © OpenStreetMap
-   contributors".
 
 Restart the test server if needed and tell me the URL. Don't commit
 until I've looked.
@@ -934,163 +795,16 @@ is not true. A "Buildings" toggle, on by default, with the note "zoom 13 and
 closer", and the "NSI structures (points)" toggle left as it was, off, so the
 two can be compared. Four legend rows. A click opens a popup, built from
 `config.js`, with missing values skipped; when the outline and point bands
-differ it adds a line like "NSI point method: outside". At the time the toggle
-read "Buildings (Overture outlines)", and the attribution named Overture.
-Checked in headless Chrome: 143 buildings render at zoom 16.5 in the example
-area. The agent added a thin dark outline from zoom 14, which I had not asked
-for. The commit is `0f6517b`.
+differ it adds a line like "NSI point method: outside". The agent added a thin
+dark outline from zoom 14, which I had not asked for. The commit is `0f6517b`.
 
 ---
 
-# Part 5 — The Overture release update
+# Part 6 — The switch to USA Structures
 
-The morning check found the nightly degraded. The pinned Overture release had
-been removed from S3, so the pin moved by hand and everything downstream was
-rebuilt.
-
-## Prompt 23 — The morning check
-
-```
-/04-check-last-night
-```
-
-**Should happen:** **last night: DEGRADED (ingest failed for
-`overture_buildings`).** The scheduled `nightly-ri` run started on time and all
-five tasks completed, but the flow ended failed with `DEGRADED: INGEST PARTIAL:
-failed layers: overture_buildings`. The log said Overture release 2026-10-21.0,
-the pinned one, was removed from S3, and that the newest is 2026-12-16.0. It was
-the second night in a row (the first was Dec 22). Its last good ingest was
-2026-12-21, so silver and the lake still held that data. The contract gate had
-passed the table: its freshness limit is long (1,680 h, against 1,093 h of age).
-The check is read-only, so it stopped there.
-
-## Prompt 24 — Update the pinned release
-
-```
-Update the pinned Overture release by hand, step by step:
-1. Record the current key numbers by query: silver_overture_buildings
-   rows; structures_master matched points, phantoms, and flood_band
-   counts (in_aoi, not is_phantom); lake.buildings rows, matched,
-   and flood_band counts.
-2. Change the release in configs/01_overture_buildings.yaml from
-   2026-10-21.0 to 2026-12-16.0 (check that it's still the newest
-   with scripts/01_ingest_bronze.sh latest).
-3. Run the ingest for overture_buildings only, then optimize, the
-   gate, the lake refresh and ./transform.sh, the same way the
-   nightly does.
-4. Show me the same numbers after, side by side with the before,
-   with the differences.
-Don't re-export the web layers or commit anything until I've seen
-the comparison.
-```
-
-**Should happen:** the agent recorded the numbers, confirmed with
-`scripts/01_ingest_bronze.sh latest` that 2026-12-16.0 was the newest, changed
-the pin, ran the ingest for `overture_buildings` only, then optimize (that layer
-only), the gate (all green; Overture volume 634,530, floor 598,000), the lake
-refresh (snapshot 102) and `./transform.sh`, which rebuilt all four tables
-(snapshots 103 to 106). Before and after, as the agent reported them:
-
-| Metric | Before | After |
-|---|---:|---:|
-| `silver_overture_buildings` rows | 630,131 | 634,530 |
-| In-AOI, non-phantom points | 360,531 | 360,549 |
-| In-AOI phantoms | 1,286 | 1,268 |
-| `lake.buildings` rows | 440,932 | 443,161 |
-| `lake.buildings` matched | 327,474 | 328,908 |
-
-18 former phantoms now match a building, all in the outside band. The agent
-warned that the points with a `building_id` rose by 2,345, much more than the
-18, because new footprints became the nearest match for points that already had
-one, so the building IDs behind that count can change between releases. The web
-layers were not re-exported or committed.
-
-## Prompt 25 — Commit the pin, re-export the web layers
-
-```
-1. Commit and push configs/01_overture_buildings.yaml with the
-   message "Overture: pin release 2026-12-16.0 (2026-10-21.0 removed
-   from S3)". Add a line to that config's notes with today's date and
-   why the pin changed.
-2. Re-export the web layers with /10-export-web-layers: all six, so
-   web/data/ matches the lake. Show me each layer's report.
-3. If every check passes, commit and push web/data/ with the message
-   "Web layers: rebuilt for Overture 2026-12-16.0".
-```
-
-**Should happen:** two commits: `21043ae` (the config, with a dated line in its
-notes saying why the pin moved) and `8ac9d4c` (the web layers). All six layers
-passed: `huc12` 76, `huc12_occupancy` 387, `flood_zones` 7,185 plus 2 `ALLOWED`,
-`gauges` 506, `structures` 360,549, and `buildings` 443,159 plus 2 `ALLOWED`
-(0.95 m² and 0.64 m²). The agent ran the export twice because its first output
-was cut off and missing three reports; the second run changed nothing. It noted
-that the Overture release is the layer that will fail the same way when the next
-old release is removed.
-
----
-
-# Part 6 — The Overture gaps and the switch to USA Structures
-
-Measuring how many buildings Overture missed, finding a better source, adding it
-by hand (source, silver, contract, lake), and switching `lake.buildings` to it.
+Adding USA Structures by hand (source, silver, contract, lake), and switching
+`lake.buildings` to it.
 The design of the table did not change.
-
-## Prompt 26 — Where Overture misses buildings, read-only
-
-```
-Read-only, to measure gaps in Overture's building coverage:
-1. For NSI points in lake.structures_master (in_aoi, not is_phantom)
-   with no building_id: count them by census tract (the first 11
-   digits of cbfips from lake.silver_usace_nsi_structures, joined on
-   fd_id), with each tract's total NSI points and the share unmatched.
-   Show the 15 tracts with the highest share, and how many tracts have
-   more than 25% unmatched.
-2. The same summary by HUC12: unmatched count and share.
-3. For the unmatched points, their ftprntsrc values with counts.
-4. In lake.silver_usace_nsi_structures (in_aoi points): how many have
-   a non-empty usastrucid, as a count and share.
-Don't create any files.
-```
-
-**Should happen:** no files created. Of 360,549 in-AOI, non-phantom NSI points,
-8,782 (2.4%) had no `building_id`. 11 of 247 census tracts had more than 25%
-unmatched; the worst tract was 72.2% (904 of 1,252 points), and all 11 are in
-county 44007. The 11 tracts together hold 12,214 points, 5,867 of them
-unmatched. By HUC12, none was over 25% (the highest was 24.97%, with 1,068 of
-4,277), and two HUC12s hold 62% of the unmatched points. The unmatched points
-came from all three footprint sources (NGA 6,372, Bing 1,810, ORNL 600). 202,175
-points have a non-empty `usastrucid`, 56.07% of them. The agent said the gaps
-look like places where Overture has no footprint near the point, which it had
-not checked.
-
-## Prompt 27 — Does USA Structures cover those areas? A count-only probe
-
-```
-Read-only probe, no files: check whether USA Structures covers the
-areas where Overture is missing buildings. Use the public feature
-service https://services2.arcgis.com/FiaPA4ga0iQKduv3/ArcGIS/rest/services/USA_Structures_View/FeatureServer/0
-with count-only queries (returnCountOnly=true), not downloads.
-1. For the 3 worst tracts (44007015000, 44007016300, 44007016400):
-   using each tract's boundary from lake.silver_census_tracts as the
-   query geometry, compare the number of USA Structures, Overture
-   buildings (lake.silver_overture_buildings) and NSI points
-   (in_aoi, not is_phantom).
-2. The same for one well-covered tract for comparison (pick one with
-   under 2% unmatched and a similar number of NSI points).
-3. Show the feature service's field list, the date or version it
-   reports, and its maximum record count per request.
-Use as few requests as possible, with a pause between them.
-```
-
-**Should happen:** 6 requests with pauses, count-only, nothing downloaded. For
-the three worst tracts, USA Structures had 1,363, 1,118 and 963 polygons,
-against 181, 172 and 194 Overture buildings and 1,252, 1,003 and 915 NSI points.
-The comparison tract, 44007011901, had 1,142, 1,154 and 1,108: all three agree
-within about 4%. About the service: 2,000 records per request, last data edit
-2026-10-29 (layer edited 2026-11-16), and a description that still says Alaska
-while the layer is nationwide. The agent flagged that its counts include
-buildings straddling a tract boundary and that USA Structures may include
-outbuildings.
 
 ## Prompt 28 — Add USA Structures as a source, by hand
 
@@ -1290,10 +1004,6 @@ Read-only facts, no files:
    would have at least one NSI point (using the better link), how many
    none, and how many 2 or more (with the largest). Also the
    distributions of OUTBLDG and OCC_CLS for the ones with no NSI point.
-
-4. The gap check: for the 11 tracts where Overture missed over 25% of
-   NSI points, the share of points with no USA Structures building
-   under the same link.
 ```
 
 **Should happen:** no files created. The NSI `usastrucid` is always digits; it
@@ -1305,15 +1015,14 @@ exist, 46,485 of 46,499 (99.97%) point to the same building. So the ID is right
 where it exists and the location link covers nearly everything. 333,566
 buildings would have at least one NSI point and 63,722 none (OUTBLDG is empty in
 all of them, so no outbuilding filter is possible); 17,404 would have two or
-more (the most is 47). In the 11 worst Overture tracts, only 125 of 12,214
-points (1.0%) have no USA Structures building.
+more (the most is 47).
 
 ## Prompt 33 — Switch the buildings table to USA Structures
 
 ```
 /07-dev-sandbox
 
-Switch lake.buildings from Overture to USA Structures
+Switch lake.buildings to USA Structures
 (lake.silver_usa_structures). transform/10_structures_master.sql
 doesn't change; this only changes transform/40_buildings.sql.
 
@@ -1328,8 +1037,7 @@ doesn't change; this only changes transform/40_buildings.sql.
   id, and occ_cls (USA Structures OCC_CLS) replaces class. Outline
   flood_band (FEMA any-part rule) and flood_band_nsi as now.
 
-Record in the header: why USA Structures (Overture missed up to 72% of
-buildings in some tracts; USA Structures covers 99% of NSI points
+Record in the header: why USA Structures (USA Structures covers 99% of NSI points
 within 20 m), why location and not usastrucid (the ID matches only
 13% of points, but agrees with location 99.97% of the time, which
 supports the location link), and that OUTBLDG is empty, so no
@@ -1340,7 +1048,7 @@ Dev first. In the diff, show:
 - matched and unmatched buildings, and NSI points linked and
   unlinked;
 - buildings by flood_band and flood_band_nsi (cross-tab for matched),
-  with total val_struct, next to the current Overture-based numbers;
+  with total val_struct;
 - the underrepresentation by points, as before;
 - the 1 m sensitivity test for SFHA and the 500-year;
 - phantom NSI points (in_aoi, is_phantom) that have a USA Structures
@@ -1366,16 +1074,15 @@ Then fix the three files that refer to the old columns
 (configs/_web.yaml: class to occ_cls; scripts/10_export_web.sh: the
 id column to build_id; web/js/config.js: "Overture class" to the
 USA Structures occupancy class, and the attribution: USA Structures
-(FEMA/ORNL) instead of Overture for buildings). Show me the diff and
+(FEMA/ORNL) for buildings). Show me the diff and
 wait for my word.
 ```
 
 **Should happen:** the agent built `lake.dev_buildings` (9.4 s) and compared it
 with the real table. Grain 397,288 = 397,288 distinct `build_id`, the same as
 the FIPS rule and as intersecting the county polygons. 16 columns, with
-`build_id` and `occ_cls` in place of `id` and `class`. Matched 333,566
-(Overture: 328,908), NSI points linked 357,045 (351,767), unlinked 3,504
-(8,782). The 1 m sensitivity: 96.5% of SFHA buildings and 98.0% of 500-year
+`build_id` and `occ_cls` in place of `id` and `class`. Matched 333,566, NSI
+points linked 357,045, unlinked 3,504. The 1 m sensitivity: 96.5% of SFHA buildings and 98.0% of 500-year
 buildings still touch the zone. 287 of the 1,268 in-AOI phantoms have a USA
 Structures building within 20 m; they stay phantoms, because
 `transform/10_structures_master.sql` does not change here. After "promote",
@@ -1701,8 +1408,7 @@ legend entry "Area of interest (Rhode Island)"; subbasin outlines as a 2 px
 white casing under a 0.7 px dark grey line; gauges from about 3 px at zoom 8 to
 7 px at zoom 13, under the basemap labels. The agent flagged what it saw: the
 outline follows the TIGER county polygons, which include coastal water, so it
-ran well out into Block Island Sound and the bay and was not a shoreline. It
-also noticed the card still said 440,932 buildings. Nothing in `web/` was
+ran well out into Block Island Sound and the bay and was not a shoreline. Nothing in `web/` was
 committed.
 
 ## Prompt 43 — Commit the map and the outline tiles
@@ -1719,7 +1425,7 @@ message "Web layers: AOI outline".
 **Should happen:** two commits: `64dee4a` (config, card, script and the three
 web files) and `962d449` (`web/data/aoi_outline.pmtiles`, 72,443 bytes). The
 agent changed the buildings count in two places in the card and left two
-Overture-era passages in the buildings section alone, because their numbers
+passages in the buildings section alone, because their numbers
 needed re-measuring on the new tiles. That is the next prompt.
 
 ## Prompt 44 — The card's buildings section
@@ -1728,17 +1434,14 @@ needed re-measuring on the new tiles. That is the next prompt.
 Update the Building outlines section of cards/10-card-pmtiles.md to
 the USA Structures build: 397,288 buildings, all present at zoom 14,
 no allowed misses, 20.24 MB (21,223,897 bytes). Keep the note on why
-id, main_occtype and val_cont were left out, but date the Overture
-measurements as earlier history or remove them. Commit and push with
+id, main_occtype and val_cont were left out. Commit and push with
 the message "Card: buildings section for USA Structures". Then stop
 the test server.
 ```
 
 **Should happen:** the section now describes the USA Structures build (397,288
 buildings, all present at zoom 14, no allowed misses, 20.24 MB) and keeps the
-reason the three columns were left out. The 48.31 MB build and the two sliver
-buildings are labelled "the earlier Overture build". The agent dropped the old
-tile-by-tile statistics, because they described the Overture tiles. Committed as
+reason the three columns were left out. Committed as
 `7862858`. The test server was stopped.
 
 ## Prompt 45 — The Census cartographic boundary counties, by hand
@@ -2078,7 +1781,7 @@ commits from the card on were made and pushed from Claude Code.
 
 | Commit | Message | What |
 |---|---|---|
-| `453fb6e` | Ingest: continue past a failed layer, retry it later, report DEGRADED | the ingest change that made the nightly report DEGRADED (Prompt 23) |
+| `453fb6e` | Ingest: continue past a failed layer, retry it later, report DEGRADED | the ingest change that made the nightly report DEGRADED |
 | `e26f0b5` | Card: tippecanoe settings for the web layers | `cards/10-card-pmtiles.md` |
 | `a90a1e8` | Config: web layers | `configs/_web.yaml` |
 | `af4a4fd` | Script: export the web layers | `scripts/10_export_web.sh`, tested on `huc12` |
@@ -2089,13 +1792,11 @@ commits from the card on were made and pushed from Claude Code.
 | `7f3f5eb` | Web export: allow sub-pixel flood-zone slivers, listed in the report | the sub-pixel tolerance: script, card, skill |
 | `622a57b` | Web layers: first build | the first five files in `web/data/` |
 | `738558a` | Map: subbasin choropleth, flood bands, layer toggles | `web/` part 1 and `scripts/serve_web.py` |
-| `bdc216f` | Transform: buildings with NSI attributes | `transform/40_buildings.sql`, on Overture outlines |
+| `bdc216f` | Transform: buildings with NSI attributes | `transform/40_buildings.sql` |
 | `13fc903` | Buildings: flood band from the outline (FEMA any-part rule), point band kept for comparison | the outline flood band, with the point band kept |
 | `ba7f6c8` | Web export: buildings layer | the buildings layer in the config, card, script and skill |
-| `e447fe7` | Web layers: buildings | `web/data/buildings.pmtiles`, Overture, 21.48 MB |
+| `e447fe7` | Web layers: buildings | `web/data/buildings.pmtiles` |
 | `0f6517b` | Map: buildings layer with outline flood band | buildings on the map |
-| `21043ae` | Overture: pin release 2026-12-16.0 (2026-10-21.0 removed from S3) | `configs/01_overture_buildings.yaml`, the new pin |
-| `8ac9d4c` | Web layers: rebuilt for Overture 2026-12-16.0 | `web/data/`, all six layers rebuilt |
 | `0399ae6` | Source: USA Structures (FEMA/ORNL), by hand, with a paged ArcGIS method | `configs/16_usa_structures.yaml` and the `land_arcgis_paged` method |
 | `c7bb12e` | USA Structures: silver notes | the silver notes in the same config |
 | `af5a056` | Contract: silver_usa_structures | `contracts/silver_usa_structures.yaml` |
@@ -2143,7 +1844,7 @@ is the check the script runs; the answer must equal the lake row count, apart
 from the documented sliver tolerance for the flood zones:
 
 ```bash
-tippecanoe-decode -Z14 -z14 web/data/gauges.pmtiles \
+tippecanoe-decode -Z14 -z14 web/data/flood_zones.pmtiles \
   | sed -n 's/^{ "type": "Feature", "id": \([0-9][0-9]*\),.*/\1/p' | sort -u | wc -l
 ```
 
@@ -2180,12 +1881,6 @@ scripts/03_build_datalake.sh refresh silver_usa_structures          # the lake
 ./transform.sh                                                      # rebuilds what reads it
 scripts/10_export_web.sh buildings                                  # then the web layer
 ```
-
-Change the Overture release by hand: check the newest with
-`scripts/01_ingest_bronze.sh latest`, change the release in the `source.url` of
-`configs/01_overture_buildings.yaml`, then run the ingest for that layer, the
-optimize step, the gate, the lake refresh and `./transform.sh`, and re-export the
-web layers. The nightly never moves the pin.
 
 To try a change to a transform safely, copy it to a scratch file, change the
 output table to its `lake.dev_` name in it, run it, compare it with the real

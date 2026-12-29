@@ -5,9 +5,7 @@ JSON table, and a MapLibre page that reads them straight from a folder. Add a
 building layer (one polygon per building, with a flood band), an outline of the
 area of interest, and a choice of basemaps. Publish the folder with GitHub
 Pages. The code works for any area of interest; Rhode Island is the worked
-example. I learned the pipeline techniques behind this repo by working through
-the exercises in [Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/);
-the ideas and decisions in this step are mine.
+example.
 
 ## The idea
 
@@ -89,7 +87,7 @@ Used by this step (elsewhere in the repo):
 
 ## The web layers
 
-Fifteen files in `web/data/`, 58,237,151 bytes (55.54 MB) in all. 1 MB is 1,048,576 bytes.
+1 MB is 1,048,576 bytes.
 "Features" is what I counted by decoding the file's tiles at the maximum zoom
 or, for the JSON, the rows; the lake row counts are in the checks the script
 prints.
@@ -382,8 +380,7 @@ for drawing the edge of the area, not for measuring.
   a marginal touch.
 - **USA Structures for the outlines.** It has 397,288 buildings for the state.
   It is added by hand, outside the nightly, with its own silver table, contract
-  and lake registration. Why not Overture:
-  [`docs/architecture-decisions.md`](../docs/architecture-decisions.md).
+  and lake registration.
 - **The link is by location, not by ID.** An NSI point links to the nearest
   building within 20 m (ties go to the lowest `BUILD_ID`), measured in
   `measure_crs`. The NSI `usastrucid` matches a `BUILD_ID` for only 12.9% of
@@ -455,7 +452,7 @@ band, point band) has 12,142 SFHA/SFHA, 1,858 SFHA/0.2 PCT, 1,132
 SFHA/OUTSIDE, 10,600 0.2 PCT/0.2 PCT, 2,176 0.2 PCT/OUTSIDE and 305,831
 OUTSIDE/OUTSIDE, with 17 0.2 PCT/SFHA, 9 OUTSIDE/0.2 PCT and 10 OUTSIDE/SFHA.
 
-**The export checks.** All seven files pass: rows exported equal lake rows, the
+**The export checks.** All files pass: rows exported equal lake rows, the
 feature count at the maximum zoom equals lake rows (the flood zones with 2
 allowed sub-pixel misses, `44005C_126` and `44005C_331`), and every size is
 under the card's target.
@@ -486,9 +483,6 @@ from the imagery.
 - **A card's estimate from one county was far off.** I scaled Providence County
   to about 20 MB for the whole AOI; the real buildings build was 48.31 MB with
   15 columns, and 21.48 MB after trimming. Measure on the real build.
-- **A pin on a release can break.** A source's pinned release was removed and
-  the nightly reported DEGRADED, but the contract gate passed the table because
-  its freshness limit is long.
 - **Check data on the ground.** A source's gaps hid in the overall figure and
   showed up by tract. A probe of another source against the worst tracts took
   six requests and decided the switch.

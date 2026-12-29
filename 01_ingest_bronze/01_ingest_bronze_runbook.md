@@ -1,6 +1,6 @@
 # 01 — Ingest Bronze: Runbook
 
-*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
+Earlier versions of this runbook, including work on sources later removed, are in the git history.
 
 The prompts, in order. See `README.md` in this folder for the layers,
 the decisions behind these prompts, and the lessons.
@@ -25,8 +25,6 @@ approving it.
 
 ---
 
-## Part A — Matt's pipelines
-
 ## Prompt 0 — Prime the session
 
 ```
@@ -48,24 +46,6 @@ Nothing else. Show me the plan first.
 
 **Should happen:** a short plan, then the directories. Decline anything
 extra (Makefiles, scripts).
-
-## Prompt 2 — Overture buildings
-
-```
-/01-run-a-pipeline configs/01_overture_buildings.yaml
-```
-
-**Should happen:** it reads the config and `_aoi.yaml`, shows the full
-DuckDB command with real coordinates, and waits. Check the bbox numbers
-against `_aoi.yaml` yourself. Expect 630,131 rows for Rhode Island
-(release 2026-10-21.0).
-**If not:** invented column names or a hand-typed bbox → reject: "rebuild
-the command from the config."
-**If it fails with "No files found":** Overture has removed the release
-pinned in config 01. Run `scripts/01_ingest_bronze.sh latest` to see the
-releases still on S3, then update the release in config 01's
-`source.url` on purpose. A new release may change the building count (in
-Rhode Island, `2026-09-23.1` and `2026-10-21.0` both have 630,131).
 
 ## Prompt 3 — Parcels (optional)
 
@@ -93,7 +73,7 @@ and fix it in the config, not the command.
 ## Prompt 4 — The remaining vector pipelines
 
 ```
-Run configs 03, 04, 05 and 06 in order using the 01-run-a-pipeline
+Run configs 03, 04 and 06 in order using the 01-run-a-pipeline
 skill (03 downloads one ZIP per county, so run it with
 `scripts/01_ingest_bronze.sh fema_nfhl`). One at a time, show me each
 command before running, stop on any failure. Row counts after each. Use
@@ -102,7 +82,7 @@ already exists.
 ```
 
 **Should happen:** FEMA flood zones (8,347 rows from the five county
-ZIPs), tracts (250), wildfire (5 rows), counties (5 rows). The FEMA run
+ZIPs), tracts (250), counties (5 rows). The FEMA run
 fails if a county's columns differ or `FLD_AR_ID` is NULL or shared
 between counties; the one repeat inside Providence (`44007C_3901`)
 passes and is logged.
@@ -112,8 +92,6 @@ own filename, find the path inside with `unzip -l`, and record the
 release date in a first-run line.
 
 ---
-
-## Part B — My pipelines
 
 The pattern for each: `01-add-a-pipeline` writes the config (YAML only,
 no scripts) after a read-only probe, I review it, then
@@ -327,10 +305,9 @@ whether it has a geometry column. One table. Use DuckDB. Show the
 command first.
 ```
 
-**Should happen:** ten files, counts matching the README table (8,347
-FEMA, 630,131 buildings, 507 gauge locations, and so on), geometry on all
-except wildfire, the gauge series catalog and gauge daily values.
-Screenshot it.
+**Should happen:** counts matching the README table (8,347 FEMA, 507
+gauge locations, and so on), geometry on all except the gauge series
+catalog and gauge daily values. Screenshot it.
 
 ## Prompt 11 — Cold-test rehearsal (you, not Claude)
 
@@ -339,45 +316,7 @@ remote GeoParquet to disk with a logged row count, under 10 minutes, no
 notes. That's the cold test; the agent ran pipelines, but you own the
 skill.
 
-### My solution (from the Harris County run, the course example)
-
-Updated to the `2026-10-21.0` release; older releases get removed from
-S3, so check `scripts/01_ingest_bronze.sh latest` if these fail.
-
-```sql
-## START duckdb from COMMAND LINE
-duckdb
-
-INSTALL spatial; LOAD spatial;
-INSTALL httpfs;  LOAD httpfs;
-SET s3_region = 'us-west-2';
-
-## FIND THEMES
-# SELECT DISTINCT regexp_extract(file, 'theme=[^/]+/type=[^/]+') AS theme_type
-FROM glob('s3://overturemaps-us-west-2/release/2026-10-21.0/*/*/*');
-
-## DESCRIBE COLUMNS INSIDE THEME (i.e., buildings)
-# DESCRIBE SELECT * FROM read_parquet('s3://overturemaps-us-west-2/release/2026-10-21.0/theme=buildings/type=building/*');
-
-## DISPLAY TOP 5 RECORDS IN THEME
-# SELECT * FROM read_parquet('s3://overturemaps-us-west-2/release/2026-10-21.0/theme=buildings/type=building/*') LIMIT 5;
-
-## FILTER SLICE DATA FROM GEOPARQUET
-COPY (
-  SELECT id, names.primary AS name, geometry
-  FROM read_parquet('s3://overturemaps-us-west-2/release/2026-10-21.0/theme=buildings/type=building/*')
-  WHERE bbox.xmin BETWEEN -95.40 AND -95.35
-    AND bbox.ymin BETWEEN 29.74 AND 29.78
-) TO 'houston_places.parquet' (FORMAT parquet);
-
-## EXIT DUCKDB from CMD LINE
-.quit
-
-## TEST ON CMD LINE OUTSIDE OF DUCKDB
-duckdb -c "SELECT count(*) AS rows FROM 'houston_places.parquet';" | tee -a cold_test.log
-cat cold_test.log
-
-```
+---
 
 ## Prompt 12 — Commit and push
 
@@ -404,8 +343,6 @@ scripts/01_ingest_bronze.sh census_tracts         # land one layer
 scripts/01_ingest_bronze.sh usgs_gauge_daily      # first run, then the last 90 days (+ backfill)
 scripts/01_ingest_bronze.sh usgs_wbd_huc12        # by hand: paged, retried, count-checked
 scripts/01_ingest_bronze.sh all                   # land every layer (large downloads)
-scripts/01_ingest_bronze.sh latest                # Overture releases on S3, newest and pinned
-scripts/01_ingest_bronze.sh describe places/place # Overture columns for a theme/type
 ```
 
 Each run writes to `data/_tmp/` first, keeps the old bronze file if the

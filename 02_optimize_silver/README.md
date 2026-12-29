@@ -1,12 +1,8 @@
 # 02 — Optimize Silver
 
-*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
-
 Turn every vector bronze layer into an optimized silver layer: one CRS,
 one sort order, and storage settings chosen deliberately, then prove the
-improvement with numbers. Builds on the formats kit from
-[Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/),
-extended to my own layers and the rules I settled along the way.
+improvement with numbers.
 
 ## What silver means here
 
@@ -23,8 +19,8 @@ never touched. Silver is where opinions start:
   number, edit the card, never the skill.
 - **Valid polygons:** polygon layers are repaired with
   `ST_Multi(ST_CollectionExtract(ST_MakeValid(...), 3))`, so invalid
-  polygons are fixed and every row is a MULTIPOLYGON, as Matt's original
-  `optimize.sh` did. Rows are never dropped.
+  polygons are fixed and every row is a MULTIPOLYGON. Rows are never
+  dropped.
 
 As with every number in the kit, these are tested starting points, not
 hard rules. The results below show where they paid off on this data and
@@ -84,11 +80,10 @@ by hand.
 
 ## Layers
 
-Seven vector layers and one table, all on the Rhode Island AOI:
+All on the Rhode Island AOI:
 
 | Layer | Source | Native CRS | Geometry |
 |---|---|---|---|
-| overture_buildings | Overture Maps | 4326 | polygons |
 | usace_nsi_structures | USACE National Structure Inventory | 4326 | points |
 | fema_nfhl | FEMA National Flood Hazard Layer | 4269 | polygons |
 | census_tracts | Census TIGER | 4269 | polygons |
@@ -100,8 +95,8 @@ Seven vector layers and one table, all on the Rhode Island AOI:
 `time` → DATE, sorted by `monitoring_location_id, parameter_code,
 statistic_id, time`, all from config 11's `silver:` keys.
 
-Not in this step: usfs_wildfire and usgs_gauge_series_catalog (tables, no
-geometry) and the NLCD land cover raster (a COG, not GeoParquet).
+Not in this step: usgs_gauge_series_catalog (a table, no geometry) and the
+NLCD land cover raster (a COG, not GeoParquet).
 
 ## Decisions
 
@@ -113,16 +108,13 @@ geometry) and the NLCD land cover raster (a COG, not GeoParquet).
 - **No transform:** run the outward-rounding check against the
   geometry's extent. If 0 rows fall outside their box, keep the values
   and rename the column to `bbox`. Otherwise, rebuild it as doubles.
-- **Why** (from the Harris County run, the course example): the first
-  Overture attempt rebuilt its bbox as full-precision doubles, which
-  compressed about 3× worse and made silver 14% bigger than bronze. Overture and ogr2ogr both store float32-precision,
-  outward-rounded values that compress well and are safe as a
-  prefilter. On NSI, keeping the float32 bbox and sorting nearly halved
-  that column.
-- **Every layer follows the rule.** Here, Overture keeps its own `bbox`;
-  NSI, HUC12 and the gauge locations keep their float32 `geometry_bbox`
-  renamed to `bbox`; FEMA, tracts and counties are transformed, so their
-  `geometry_bbox` is dropped and a 4326 `bbox` is rebuilt.
+- **Why:** ogr2ogr stores float32-precision, outward-rounded values that
+  compress well and are safe as a prefilter. On NSI, keeping the float32
+  bbox and sorting nearly halved that column.
+- **Every layer follows the rule.** Here, NSI, HUC12 and the gauge
+  locations keep their float32 `geometry_bbox` renamed to `bbox`; FEMA,
+  tracts and counties are transformed, so their `geometry_bbox` is dropped
+  and a 4326 `bbox` is rebuilt.
 
 **One geometry column name:** silver always calls it `geometry`; the
 script renames any other name (a File Geodatabase's `Shape`, for example).
@@ -138,28 +130,26 @@ From the Rhode Island build, 2026-10-29.
 
 | Layer | Bronze size | Silver size | Size change | Rows | Bronze query | Silver query | Speedup |
 |---|---|---|---|---|---|---|---|
-| overture_buildings | 78.2 MB | 78.1 MB | −0.1% | 630,131 | 0.111 s | 0.039 s | ~3× |
 | usace_nsi_structures | 53.2 MB | 43.0 MB | −19.3% | 500,844 | 0.062 s | 0.014 s | ~4× |
 | fema_nfhl | 69.7 MB | 61.2 MB | −12.2% | 8,347 → 8,346 | 0.187 s | 0.124 s | ~1.5× |
 | usgs_wbd_huc12 | 1.69 MB | 1.76 MB | +3.9% | 76 | 0.004 s | 0.003 s | noise |
 | census_tracts | 507 KB | 617 KB | +21.7% | 250 | 0.028 s | 0.003 s | noise |
 | tiger_counties | 73.1 KB | 74.4 KB | +1.7% | 5 | 0.026 s | 0.001 s | noise |
 | usgs_gauge_locations | 57.3 KB | 43.5 KB | −24.0% | 507 | 0.002 s | <0.001 s | noise |
-| **Total** | **203.5 MB** | **184.7 MB** | **−9.2%** | | | | |
 
 Rows match bronze on every layer except FEMA, where silver has one fewer
 (the merged same-ID pair). Times are single runs on a 0.1° × 0.1° window
 at the centre of the AOI (−71.545, 41.505 to −71.445, 41.605); anything
 under about 10 ms is noise. Bronze runs an exact `ST_Intersects` and
 silver a cheaper bbox check, so the speedup is partly the sort and partly
-the cheaper test. In this window both return the same rows (11,012
-buildings, 6,923 structures, 316 flood zones, 16 gauge sites, 11 tracts,
+the cheaper test. In this window both return the same rows (6,923
+structures, 316 flood zones, 16 gauge sites, 11 tracts,
 7 watersheds, 2 counties); the silver query also ends with the exact
 `ST_Intersects`.
 
-**Takeaway:** the big layers shrink (NSI −19.3%, FEMA −12.2%) or hold even
-(Overture −0.1%) and the windowed query runs about 1.5–4× faster; tiny
-files grow slightly or show noise.
+**Takeaway:** the big layers shrink (NSI −19.3%, FEMA −12.2%) and the
+windowed query runs about 1.5–4× faster; tiny files grow slightly or show
+noise.
 
 **Also in this build:**
 
@@ -176,14 +166,11 @@ files grow slightly or show noise.
 - **Gauge daily values** are a table: 182,462 rows, bronze 4.26 MB,
   silver 4.28 MB. Casting and sorting doesn't shrink it, and there's no
   spatial query to speed up; the gain is typed columns.
-- **Nightly:** in the nightly test run all seven silver files were
+- **Nightly:** in the nightly test run all silver files were
   skipped as up to date.
 
 ## Lessons
 
-- **Pre-sorted sources hold even on size.** Overture already ships
-  spatially sorted: silver is 0.1% smaller than bronze. The gain is
-  query speed (about 3×) and even row groups. (Also noted on the card.)
 - **Small files don't benefit, and that's fine.** Tracts grew 21.7% and
   counties 1.7% even though the uncompressed data was identical; the
   likely cause is the Parquet writer (ogr2ogr vs. DuckDB), not the data
@@ -203,7 +190,7 @@ files grow slightly or show noise.
 - **The script and the skill must follow the same rules.** (From the
   Harris County run, the course example.) The first version of the
   script always rebuilt the bbox, so it would have made different silver
-  files from the skill's. Testing all eight layers against the current
+  files from the skill's. Testing all layers against the current
   silver files is what caught that.
 
 ## Not done here

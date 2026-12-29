@@ -1,11 +1,9 @@
 # 05 — Data Contracts and the Gate: Runbook
 
-*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
-
-*Note: the `05-wire-the-gate` skill was later removed; the gate it wired in is still part of the nightly run.*
+Earlier versions of this runbook, including work on sources later removed, are in the git history.
 
 The prompts, in order. See `README.md` in this folder for the four
-geospatial clauses, the eight contracts, the decisions behind them, and
+geospatial clauses, the contracts, the decisions behind them, and
 the results.
 
 Rhythm: paste one prompt at a time, and don't move on until the current
@@ -13,8 +11,7 @@ one lands. Each prompt commits its own work as it goes.
 
 ## Setup (once)
 
-- Skills at `.claude/skills/05-write-a-contract/`, `05-run-the-gate/` and
-  `05-wire-the-gate/`.
+- Skills at `.claude/skills/05-write-a-contract/` and `05-run-the-gate/`.
 - Steps 01–04 work: silver optimized, the lake cataloged, and the nightly
   Prefect flow serving (`prefect server start` in terminal 1,
   `python3 nightly_flow.py` in terminal 2).
@@ -73,15 +70,10 @@ depend on, not all 14.
 
 ## Prompt 2 — Contract the rest
 
-Matt's version lists four tables; this repo has seven more.
-
 ```
 Write contracts for the remaining silver tables with the
 05-write-a-contract skill, one at a time. First list every silver
-table in the lake and confirm there are seven left after
-silver_census_tracts. Matt's other three are overture_buildings,
-fema_nfhl and tiger_counties; mine are usgs_gauge_locations,
-usgs_gauge_daily, usgs_wbd_huc12 and usace_nsi_structures.
+table in the lake.
 
 Reuse my tracts answers where they fit (quarantine on violation, a
 short required_columns list). Ask me fresh for each row floor and each
@@ -94,18 +86,15 @@ non-spatial table before writing that contract.
 Show me each contract for approval, and save it to contracts/ once I
 approve it. Don't run the gate yet.
 
-After all seven are saved, commit and push only the seven new files in
+After all are saved, commit and push only the new files in
 contracts/. Show me git status first. Commit message: "Contracts for
 the remaining silver tables". If the push fails, stop and show me the
 error; don't retry or force.
 ```
 
-**Should happen:** seven short interviews. My answers are in the
+**Should happen:** short interviews. My answers are in the
 contracts table in `README.md`. The ones that needed thought:
 
-- **Overture max age:** 70 days, not 45. A freshness failure stops the
-  whole run, so 45 days would freeze the lake every month until the
-  pinned release is bumped.
 - **FEMA:** also ask whether the download URL contains the release date.
   It doesn't: each county's portal URL redirects to the newest dated ZIP.
   Max age 400 days, with "# starting guess — revisit once the bronze log
@@ -130,7 +119,7 @@ show you the line in the contract file rather than trusting its memory.
 ```
 /05-run-the-gate
 
-Create checks.sh and run it against all eight contracts in contracts/.
+Create checks.sh and run it against all contracts in contracts/.
 
 usgs_gauge_daily has no geometry. Make checks.sh skip the geometry
 checks, the extent check and the quarantine copy for any contract
@@ -157,14 +146,14 @@ me the full git diff for checks.sh and the skill, with no lines left
 out.
 ```
 
-**Should happen:** eight contracts green (62 PASS and 3 SKIP in the
-Rhode Island run), exit 0, and `SKIP` only for gauge daily's validity,
+**Should happen:** contracts green (3 SKIP in the Rhode Island run),
+exit 0, and `SKIP` only for gauge daily's validity,
 null geometry and extent. Open `checks.sh` and
 read it; every check should be a query you recognize.
 
 ## Prompt 4 — Poison drills, by hand
 
-Matt's drill breaks only the row count, which is a table-level failure
+The first drill breaks only the row count, which is a table-level failure
 and never writes a quarantine file. The second drill breaks one row to
 test the quarantine copy.
 
@@ -209,8 +198,6 @@ sitting rather than leaving a poisoned file overnight.
 ## Prompt 5 — Wire it in
 
 ```
-/05-wire-the-gate
-
 Put ./checks.sh between optimize and refresh in both run_nightly.sh
 and nightly_flow.py. In the flow, the gate task gets retries=0 (the
 run task keeps its 2 retries), and its task name in the Prefect UI
@@ -250,7 +237,7 @@ in terminal 1 stays as it is.
 Restart the serve process first (Prompt 5), so it has the gate.
 
 ```
-Run the verify drill from the 05-wire-the-gate skill through the real
+Run the verify drill through the real
 pipeline. Trigger each run with prefect deployment run 'nightly-ri/nightly-ri'
 so it goes through the serve process like the 2 AM run.
 
@@ -309,7 +296,7 @@ the two Prefect terminals keep running. From the repo root:
 
 ```bash
 mamba activate mgis
-cd ~/Desktop/Career/Python/natural_hazard_pipeline
+cd ~/Desktop/Career/Python/flood_exposure_nfip
 mkdir -p cold_test/contracts_practice
 duckdb
 ```

@@ -4,8 +4,6 @@ Run the whole pipeline (bronze → silver → lake) every night without
 anyone touching it, and make failures visible. Two "rungs" of
 orchestration run the same step scripts: cron first, then Prefect. You
 choose one to schedule the night; this repo uses Prefect.
-Builds on the orchestration kit from
-[Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/).
 
 ## The three primitives
 
@@ -18,7 +16,7 @@ Every orchestrator has the same three parts:
 | **State** | Remembers what happened | dated log files and a failure marker | the Prefect server's run history and UI |
 
 An orchestrator orders **steps across systems** (download, optimize,
-refresh). That's different from dbt's DAG (used later), which orders
+refresh). That's different from dbt's DAG, which orders
 **tables inside the warehouse**.
 
 ## What's in here
@@ -56,10 +54,8 @@ Used by this step (elsewhere in the repo):
 | `refresh_lake.sh` | The lake tables of the nightly sources, then snapshot expiry | the silver file's checksum hasn't changed |
 | `transform.sh` (step 07) | Every transform, after the refresh | its SQL, the config files it names and its input tables are unchanged |
 
-On a night with no new data, every step skips its work: in the test run a
-clean ingest pass took 2 min 45 s and the other steps about 11 s
-together. Once a table's checksum is recorded, an unchanged table adds no
-snapshot (the test run refreshed five tables once to start their
+On a night with no new data, every step skips its work. Once a table's checksum is recorded, an unchanged table adds no
+snapshot (the test run refreshed tables once to start their
 records). The gauge daily values are the
 exception: they gain a day each night, so that table is rebuilt and
 refreshed nightly.
@@ -145,7 +141,7 @@ prefect server start
 
 # Terminal 2: the flow, waiting for 2 AM
 mamba activate mgis
-cd ~/Desktop/Career/Python/natural_hazard_pipeline
+cd ~/Desktop/Career/Python/flood_exposure_nfip
 python3 nightly_flow.py
 ```
 
@@ -195,8 +191,7 @@ than the last Prefect run.
 
 | Run | Scheduler | Result |
 |---|---|---|
-| `--once` test | Prefect | green, 9 min 9 s: `ingest` 8 min 56 s including one retry (a 504 from the HUC12 service ended the first attempt after 4 min 11 s; the second took 2 min 45 s); `optimize` under 1 s; `contract gate` 5 s; `refresh lake` 5.5 s, five tables refreshed (snapshots 11–15) |
-| 2 AM, first scheduled run | Prefect | the night of Oct 29 → 30; not recorded yet |
+| `--once` test | Prefect | green, 9 min 9 s: `ingest` 8 min 56 s including one retry (a 504 from the HUC12 service ended the first attempt after 4 min 11 s; the second took 2 min 45 s); `optimize` under 1 s; `contract gate` 5 s; `refresh lake` 5.5 s, tables refreshed (snapshots 11–15) |
 
 **From the Harris County run (the course example):**
 
@@ -208,7 +203,7 @@ than the last Prefect run.
 | `--once` test | Prefect | green, about 17 min; FEMA and USGS errors rescued by retries |
 | Dead download URL | Prefect | red after 3 attempts; the run page shows the failed `ingest` task |
 | Restored | Prefect | green, 6 min |
-| Oct 24, 1 AM | Prefect (scheduled) | green, 4 min 40 s; 8 of 9 layers unchanged |
+| Oct 24, 1 AM | Prefect (scheduled) | green, 4 min 40 s |
 
 The same failure, seen twice: under cron, you had to go and find the
 marker file; under Prefect, a red run was waiting on the dashboard.
@@ -230,8 +225,8 @@ marker file; under Prefect, a red run was waiting on the dashboard.
   substituted `$0` in the skill's template with its first argument; the
   cron skill now uses `${0}`.
 - **Skipping unchanged work keeps nightly runs cheap.** Without it, the
-  lake would have grown by up to the size of the whole lake (249.4 MB of
-  current tables here) a night with no new data.
+  lake would have grown by up to the size of the whole lake a night with
+  no new data.
 - **The server holds the state; `serve` is just compute.** Stopping
   `serve` turns the deployment Not Ready, but the run history stays.
 

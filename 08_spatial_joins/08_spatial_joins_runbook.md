@@ -1,6 +1,6 @@
 # 08 — Spatial Joins: Runbook
 
-*Note: the `08-the-big-join`, `08-benchmark-an-engine` and `08-stand-up-postgis` skills were later removed, along with the benchmark input files in `data/export/`.*
+Earlier versions of this runbook, including work on sources later removed, are in the git history.
 
 The prompts I ran, in order. See `README.md` in this folder for the facts, the
 design and the results, and the headers of `transform/10_structures_master.sql`
@@ -15,31 +15,13 @@ wait for my word. Every change to a table the nightly reads goes to a
 
 ## Setup (once)
 
-- Skills at `.claude/skills/08-the-big-join/` and `08-benchmark-an-engine/`,
-  plus `07-add-a-transform/` and `07-dev-sandbox/` from step 07.
+- Skills at `.claude/skills/07-add-a-transform/` and `07-dev-sandbox/`, from
+  step 07.
 - Steps 01 to 07 work: a cataloged lake, `transform.sh`, and
   `lake.structures_master`.
-- The `mgis` environment active, with SedonaDB already installed. Nothing here
-  needs new installs; the benchmark only checks the version.
+- The `mgis` environment active.
 
 ---
-
-## Prompt 0 — Prime
-
-```
-Read the 08 join skill. Answer in four lines: how to choose the
-predicate for a spatial join, why a LEFT JOIN, how ties are broken
-when zones overlap, and the grain check. Do not run anything.
-```
-
-**Should happen:** the agent reads `08-the-big-join` and answers in four lines
-without running anything. The predicate is my choice, with no default: a point
-inside the polygon (one zone per feature) protects the grain, and a full
-intersects can match several zones and change it. A LEFT JOIN keeps every row
-whose feature is in no zone, with NULL. The skill has no tie-break rule for
-overlapping zones: its only protection is using one point per feature, and the
-grain check catches a point that still matches two. The grain check is the row
-count against the distinct key.
 
 ## Prompt 1 — The facts, read-only
 
@@ -566,7 +548,6 @@ Most of the step was committed prompt by prompt:
 
 | Commit | Message | What |
 |---|---|---|
-| `7fcb504` | Add skills for benchmarking engines, setting up PostGIS, and performing spatial joins | the 08 skills |
 | `4e76477` | Structures master: HUC12 and day/night population | `huc12` and the four population columns |
 | `cad3434` | Transform: HUC12 summary of structures, flood zone and gauges | `transform/20_huc12_summary.sql`, two groups |
 | `3ad8604` | Transform: HUC12 summary of structures, flood zone and gauges | the header: why the outside-SFHA structures get their own columns |
@@ -619,68 +600,3 @@ Keep the scratch file out of `transform/`, so the nightly never runs it. To
 change the real transform, edit the file in `transform/`, keep the design in its
 header, and run `./transform.sh`: a changed file rebuilds on its own, and so
 does a transform whose input table changed.
-
-The benchmark. Export the inputs from the lake once, so both engines read the
-same files:
-
-```bash
-mkdir data/export
-duckdb -c "LOAD ducklake; LOAD spatial;
-ATTACH 'ducklake:data/catalog/groundwork.ducklake' AS lake (DATA_PATH 'data/lake/', READ_ONLY);
-COPY (SELECT fd_id, geometry FROM lake.structures_master ORDER BY fd_id) TO 'data/export/structures_for_bench.parquet' (FORMAT parquet, COMPRESSION zstd);
-COPY (SELECT huc12, geometry FROM lake.silver_usgs_wbd_huc12 ORDER BY huc12) TO 'data/export/huc12_for_bench.parquet' (FORMAT parquet, COMPRESSION zstd);"
-```
-
-Save the two timing scripts in a scratch folder, not in the repo. DuckDB
-(`bench_duckdb.sql`), one timed run per fresh process; the last line writes the
-result for the comparison:
-
-```sql
-LOAD spatial;
-CREATE VIEW p AS SELECT * FROM read_parquet('data/export/structures_for_bench.parquet');
-CREATE VIEW z AS SELECT * FROM read_parquet('data/export/huc12_for_bench.parquet');
-.timer on
-CREATE OR REPLACE TEMP TABLE r AS SELECT p.fd_id, z.huc12 FROM p LEFT JOIN z ON ST_Within(p.geometry, z.geometry);
-.timer off
-COPY r TO 'result_duckdb.parquet' (FORMAT parquet);
-```
-
-SedonaDB (`bench_sedonadb.py`):
-
-```python
-import sys
-import time
-
-import pyarrow.parquet as pq
-import sedona.db
-
-out, runs = sys.argv[1], int(sys.argv[2])
-sd = sedona.db.connect()
-sd.read_parquet("data/export/structures_for_bench.parquet").to_view("p")
-sd.read_parquet("data/export/huc12_for_bench.parquet").to_view("z")
-query = "SELECT p.fd_id, z.huc12 FROM p LEFT JOIN z ON ST_Within(p.geometry, z.geometry)"
-for i in range(1, runs + 1):
-    t = time.perf_counter()
-    table = sd.sql(query).to_arrow_table()
-    print(f"RUN {i}: {time.perf_counter() - t:.3f} s, rows={table.num_rows}")
-pq.write_table(table, out)
-```
-
-Run each three times, each in a fresh process, from the repo root (use the same
-engine versions as the benchmark, or note the versions):
-
-```bash
-duckdb < bench_duckdb.sql
-python -I bench_sedonadb.py result_sedonadb.parquet 1
-```
-
-Then compare the two result files; both counts must be 500,844 and every
-difference count 0:
-
-```bash
-duckdb -c "SELECT count(*) AS duckdb_rows,
-  count(*) FILTER (WHERE s.fd_id IS NULL) AS fd_missing_in_sedonadb,
-  count(*) FILTER (WHERE s.fd_id IS NOT NULL AND d.huc12 IS DISTINCT FROM s.huc12) AS huc12_differs
-FROM read_parquet('result_duckdb.parquet') d
-LEFT JOIN read_parquet('result_sedonadb.parquet') s USING (fd_id);"
-```

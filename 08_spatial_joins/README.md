@@ -1,18 +1,9 @@
 # 08 — Spatial Joins
 
-*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
-
-*Note: the `08-the-big-join`, `08-benchmark-an-engine` and `08-stand-up-postgis` skills were later removed, along with the benchmark input files in `data/export/`.*
-
 Join the structures to watersheds and flood zones with point-in-polygon
 joins, keep the grain, and summarize every watershed by flood band and
 gauges, then split the structures in each watershed and band by occupancy
-group. Benchmark the join in a second engine. Builds on the spatial-joins
-kit from [Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/).
-
-*Update 2026-12-23: the Overture release update in step 10 changed the in-AOI,
-non-phantom structure count from 360,531 to 360,549. The 360,531 figures below
-are as built in this step; see [`10_web_map/`](../10_web_map/).*
+group. Benchmark the join in a second engine.
 
 ## The idea
 
@@ -62,12 +53,8 @@ Used by this step (elsewhere in the repo):
   changed.
 - `docs/architecture-decisions.md`: a new section, "Engine for the spatial
   joins".
-- `data/export/` (not in git): `structures_for_bench.parquet` and
-  `huc12_for_bench.parquet`, the benchmark's shared inputs, exported from the
-  lake. The two timing scripts ran from a scratch folder and are not in the
-  repo; the runbook's "Without the agent" has the commands.
-- `.claude/skills/08-the-big-join/`, `08-benchmark-an-engine/`, and the step 07
-  skills `07-add-a-transform/` and `07-dev-sandbox/`: the agent skills.
+- `.claude/skills/07-add-a-transform/` and `07-dev-sandbox/`: the step 07
+  agent skills.
 
 ## The facts the design rests on
 
@@ -148,7 +135,7 @@ HUC12s. It is long, not wide, and has no geometry; join it to `huc12_summary` on
 | `RES5` | dormitories and prisons | 29 |
 | `RES2` | manufactured homes | 1,489 |
 | `GOV2` | emergency response | 188 |
-| `OTHER` | everything else (25 other base codes) | 357,119 |
+| `OTHER` | everything else (25 other base codes) | 357,201 |
 
 Source and filters: `structures_master` only, `in_aoi` and not `is_phantom`
 (and a non-NULL `huc12`, which removes nothing: 0 NULLs), with no new spatial
@@ -168,9 +155,8 @@ count. That gives 479 stream and 27 coastal gauges in the table.
 
 **`in_aoi` and not `is_phantom` for every total.** The AOI is a rectangle, so
 `in_aoi` leaves out the Connecticut and Massachusetts structures. A phantom is
-a point with no building footprint that sits far from any building, more likely
-a building Overture lacks than a structure there. 361,817 structures are
-`in_aoi`; 360,531 remain without phantoms.
+a point with no building footprint that sits far from any building. 361,817
+structures are `in_aoi`; 360,613 remain without phantoms.
 
 **Levee areas count in the 0.2% band.** FEMA maps them as shaded X. 559
 structures are in levee areas, worth $2.45B.
@@ -217,6 +203,9 @@ that do not fit HUC12 boundaries.
 
 ## Results
 
+The flood band, gauge gap, top 5 and occupancy figures are current as of
+2026-12-29. The benchmark is as it was run.
+
 **Benchmark:** 500,844 structure points `ST_Within` 76 HUC12 polygons, LEFT
 JOIN, both engines reading the same GeoParquet files. Three runs each, every run
 in a fresh process; medians:
@@ -235,21 +224,21 @@ used. The gap is about 6x; the engine decision is under Decisions.
 
 | `flood_band` | Structures | `val_struct` | Night pop | Day pop |
 |---|---|---|---|---|
-| SFHA | 13,850 | $7.37B | 31,758 | 34,281 |
-| 0.2 PCT | 13,859 | $9.51B | 38,920 | 56,418 |
-| OUTSIDE | 332,822 | $156.02B | 1,061,293 | 1,002,632 |
-| all | 360,531 | $172.90B | 1,131,971 | 1,093,331 |
+| SFHA | 13,850 | $7.37B | 31,599 | 34,220 |
+| 0.2 PCT | 13,869 | $9.52B | 38,945 | 56,427 |
+| OUTSIDE | 332,894 | $156.06B | 1,061,574 | 1,002,723 |
+| all | 360,613 | $172.94B | 1,132,118 | 1,093,370 |
 
-The 500-year extent, SFHA plus 0.2 PCT, is 27,709 structures worth $16.88B,
-with 70,678 people at night and 90,699 by day (one query over both bands). The
-0.2 PCT count is 13,300 in shaded X plus the 559 in levee areas. The 3,524
+The 500-year extent, SFHA plus 0.2 PCT, is 27,719 structures worth $16.88B,
+with 70,544 people at night and 90,647 by day (one query over both bands). The
+0.2 PCT count is 13,310 in shaded X plus the 559 in levee areas. The 3,524
 shaded X polygons in the lake are spread over all five counties (`DFIRM_ID`
 44001C: 64, 44003C: 702, 44005C: 318, 44007C: 1,306, 44009C: 1,134). Polygon
 counts show each county has a mapped 0.2% extent; they do not show how much
 of each county it covers, which I did not measure.
 
 **Grain:** `huc12_summary` has 76 rows and 76 distinct `huc12`. Its band counts
-add up to 360,531, the same as `structures_master` under the same filters.
+add up to 360,613, the same as `structures_master` under the same filters.
 
 **The gauge gaps** (HUC12s with structures in a band and no stream gauge):
 
@@ -267,28 +256,28 @@ Counting stream and coastal together, 4 of the 53 SFHA HUC12s and 4 of the 46
 | HUC12 | Name | Structures | `val_struct` | Stream | Coastal |
 |---|---|---|---|---|---|
 | 010900040909 | Lower East Passage | 1,164 | $864.1M | 0 | 0 |
-| 010900060103 | Ninigret Pond-Frontal Block Island Sound | 2,399 | $735.3M | 5 | 0 |
-| 010900040908 | Lower West Passage | 1,038 | $619.1M | 7 | 0 |
-| 010900040901 | Seekonk River-Providence River | 660 | $580.3M | 6 | 1 |
-| 010900040702 | Barrington River-Warren River | 738 | $424.2M | 3 | 0 |
+| 010900060103 | Ninigret Pond-Frontal Block Island Sound | 2,398 | $735.3M | 5 | 0 |
+| 010900040908 | Lower West Passage | 1,034 | $618.4M | 7 | 0 |
+| 010900040901 | Seekonk River-Providence River | 661 | $580.6M | 6 | 1 |
+| 010900040702 | Barrington River-Warren River | 740 | $425.4M | 3 | 0 |
 
 **Top 5 by `val_struct` in the 0.2% band:**
 
 | HUC12 | Name | Structures | `val_struct` | Stream | Coastal |
 |---|---|---|---|---|---|
-| 010900040901 | Seekonk River-Providence River | 1,774 | $2.54B | 6 | 1 |
+| 010900040901 | Seekonk River-Providence River | 1,775 | $2.54B | 6 | 1 |
 | 010900040502 | Woonasquatucket River | 251 | $857.2M | 11 | 0 |
-| 010900040908 | Lower West Passage | 887 | $690.7M | 7 | 0 |
-| 010900040702 | Barrington River-Warren River | 1,253 | $677.5M | 3 | 0 |
+| 010900040908 | Lower West Passage | 888 | $690.9M | 7 | 0 |
+| 010900040702 | Barrington River-Warren River | 1,260 | $681.0M | 3 | 0 |
 | 010900040909 | Lower East Passage | 903 | $571.6M | 0 | 0 |
 
 - **Lower East Passage** has the highest SFHA value ($864.1M) and no gauges at
   all, stream or coastal.
 - **Seekonk River-Providence River:** its 0.2% band value ($2.54B) is about four
-  times its SFHA value ($580.3M; ratio 4.38).
-- **Day population in the 0.2% band** (56,418) is higher than night (38,920).
-  In the SFHA it is also higher (34,281 against 31,758); outside both bands it
-  is lower (1,002,632 against 1,061,293).
+  times its SFHA value ($580.6M; ratio 4.38).
+- **Day population in the 0.2% band** (56,427) is higher than night (38,945).
+  In the SFHA it is also higher (34,220 against 31,599); outside both bands it
+  is lower (1,002,723 against 1,061,574).
 
 **Occupancy by flood band** (`lake.huc12_occupancy`, whole AOI). Population is
 the NSI estimate, 2 AM and 2 PM, under 65 (`u65`) and 65 and over (`o65`):
@@ -304,22 +293,22 @@ the NSI estimate, 2 AM and 2 PM, under 65 (`u65`) and 65 and over (`o65`):
 | GOV2 | SFHA | 14 | 9 | 2 | 177 | 22 |
 | GOV2 | 0.2 PCT | 13 | 9 | 1 | 178 | 20 |
 | GOV2 | OUTSIDE | 161 | 75 | 9 | 1,595 | 138 |
-| RES2 | SFHA | 298 | 199 | 127 | 58 | 101 |
+| RES2 | SFHA | 296 | 197 | 127 | 58 | 101 |
 | RES2 | 0.2 PCT | 92 | 59 | 42 | 19 | 37 |
-| RES2 | OUTSIDE | 1,099 | 1,624 | 552 | 461 | 437 |
+| RES2 | OUTSIDE | 1,101 | 1,628 | 553 | 461 | 437 |
 | RES5 | 0.2 PCT | 1 | 437 | 77 | 465 | 78 |
 | RES5 | OUTSIDE | 28 | 2,618 | 387 | 3,905 | 458 |
 | RES6 | SFHA | 3 | 1 | 0 | 32 | 3 |
 | RES6 | 0.2 PCT | 4 | 4 | 0 | 109 | 9 |
 | RES6 | OUTSIDE | 153 | 170 | 413 | 3,481 | 796 |
-| OTHER | SFHA | 13,498 | 24,721 | 6,673 | 25,081 | 6,951 |
-| OTHER | 0.2 PCT | 13,669 | 30,759 | 7,386 | 39,605 | 8,065 |
-| OTHER | OUTSIDE | 329,952 | 863,055 | 186,810 | 613,231 | 173,202 |
+| OTHER | SFHA | 13,500 | 24,590 | 6,647 | 25,042 | 6,929 |
+| OTHER | 0.2 PCT | 13,679 | 30,778 | 7,392 | 39,610 | 8,069 |
+| OTHER | OUTSIDE | 330,022 | 863,293 | 186,848 | 613,289 | 173,235 |
 
 RES5 has no SFHA row: none of its 29 structures is in the SFHA. **Reconciled:**
 for all 76 HUC12s and 3 bands (228 pairs), the sums over `occ_group` equal
 `huc12_summary` in `n_struct`, `val_struct`, `val_cont`, night and day
-population, with 0 differences. The groups add up to 360,531 structures.
+population, with 0 differences. The groups add up to 360,613 structures.
 
 **Top 5 HUC12s by day population in the six groups, SFHA plus 0.2 PCT:**
 
@@ -331,13 +320,13 @@ population, with 0 differences. The groups add up to 360,531 structures.
 | 010900040502 | Woonasquatucket River | 7 | 639 | 11 |
 | 010900040609 | Pawtuxet River | 15 | 485 | 6 |
 
-In the 500-year extent, the six groups are 542 structures and 10,997 people by
-day, 12.1% of the 90,699 there.
+In the 500-year extent, the six groups are 540 structures and 10,997 people by
+day, 12.1% of the 90,647 there.
 
-- **Manufactured homes sit in the SFHA far more than structures overall.** 298
-  of the 1,489 `RES2` structures are in the SFHA (20.0%), against 13,850 of
-  360,531 structures overall (3.8%): 5.2 times the share. In the 500-year extent
-  it is 26.2% against 7.7%.
+- **Manufactured homes sit in the SFHA far more than structures overall.** 296
+  of the 1,489 `RES2` structures are in the SFHA (19.9%), against 13,850 of
+  360,613 structures overall (3.8%): 5.2 times the share. In the 500-year extent
+  it is 26.1% against 7.7%.
 - **Nursing homes have few people in the NSI.** The 160 `RES6` structures have
   588 people at 2 AM (175 under 65, 413 over), 2.6 people 65 and over per home
   and 3.7 in all. A nursing home holds many more residents than that, so NSI
@@ -407,8 +396,6 @@ Sources:
 
 ## Not done here
 
-- **NOAA tide gauges for coastal flooding.** The 27 USGS coastal gauges are
-  what the table has. NOAA CO-OPS tide gauges would be a new ingest.
 - **Gauges one and two subbasins upstream.** That would walk `tohuc`, which
   exists with 0 NULLs but has not been checked for basins that drain out of the
   table.
@@ -422,7 +409,5 @@ Sources:
   like the FEMA zones, where Harris showed a much bigger gap. The structures
   file was not Hilbert-sorted and the bbox prefilter was not used, so both times
   could be faster.
-- **The nightly has not run with `20_huc12_summary.sql`.** `./transform.sh` has
-  been run by hand.
 - **The morning check** is to be added, and the cold test was done in the other
   repo and is not repeated here.

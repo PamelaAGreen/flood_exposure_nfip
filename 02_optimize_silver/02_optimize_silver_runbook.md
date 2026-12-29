@@ -1,6 +1,6 @@
 # 02 — Optimize Silver: Runbook
 
-*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
+Earlier versions of this runbook, including work on sources later removed, are in the git history.
 
 The prompts, in order. See `README.md` in this folder for what silver
 means, the decisions behind these prompts, and the results.
@@ -29,30 +29,10 @@ bronze files in data/bronze/ have a geometry column. Do not run anything.
 ```
 
 **Should happen:** the card echoed accurately (this catches a model that
-will later invent numbers). Ten bronze Parquet files: seven with
-geometry (overture_buildings, fema_nfhl, census_tracts, tiger_counties,
-usgs_gauge_locations, usace_nsi_structures, usgs_wbd_huc12) and three
-without (usfs_wildfire, usgs_gauge_series_catalog, usgs_gauge_daily).
-
-## Prompt 1 — The easy one first (already 4326)
-
-```
-/02-write-optimal-geoparquet
-
-Optimize bronze_overture_buildings. The config says native CRS is
-EPSG:4326, so no transform. Output to data/silver/. You may overwrite
-an existing silver file; silver is rebuildable from bronze. Show me the
-command before running.
-```
-
-**Should happen:** the simple no-transform command, Hilbert bounds from
-`_aoi.yaml`, ZSTD and 100k row groups from the card. Overture already
-ships a `bbox` column, so the skill's bbox rule keeps it.
-
-**Check yourself:** the `ORDER BY ST_Hilbert(...)` line uses the AOI box.
-
-**Expect:** about the same size as bronze (−0.1%), about 3× faster on the
-window (0.111 s → 0.039 s).
+will later invent numbers). Bronze Parquet files with geometry
+(fema_nfhl, census_tracts, tiger_counties, usgs_gauge_locations,
+usace_nsi_structures, usgs_wbd_huc12) and without
+(usgs_gauge_series_catalog, usgs_gauge_daily).
 
 ## Prompt 2 — CRS unification (census tracts)
 
@@ -112,7 +92,7 @@ the skill and the script both do this (8,347 rows in, 8,346 out).
 ## Prompt 4 — The proof post
 
 ```
-Build one summary table for all seven vector silver files: file, bronze size,
+Build one summary table for all vector silver files: file, bronze size,
 silver size, size change, bronze rows, silver rows, and the timed
 windowed query on each pair. Bronze queries use each file's native CRS
 and geometry column. DuckDB, show the commands first.
@@ -208,19 +188,14 @@ Notes:
 - Use `<=` and `>=` in the bbox test: strict `<` and `>` drop features
   sitting exactly on the window's edge.
 
-## Prompt 6 — Stretch (optional): one COG, one Zarr
-
-```
-Download one month of nClimGrid tmax manually, then:
-/02-write-optimal-zarr — access pattern: zonal stats (all time, small windows)
-```
+## Prompt 6 — Stretch (optional): one COG
 
 ```
 Grab any GeoTIFF you have lying around, then:
 /02-write-optimal-cog — I'll answer the card's questions when you ask
 ```
 
-**Should happen:** the skills ask the card's decision questions before
+**Should happen:** the skill asks the card's decision questions before
 touching anything. Answering them is the exercise.
 
 ## Prompt 7 — Commit and push
