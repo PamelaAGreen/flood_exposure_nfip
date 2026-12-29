@@ -49,18 +49,101 @@ classification.
 
 ## How the data flows
 
+```mermaid
+%%{init: {"theme": "base", "layout": "dagre", "look": "classic", "flowchart": {"curve": "basis", "wrappingWidth": 340}, "themeVariables": {"fontSize": "14px", "primaryColor": "#ffffff", "primaryBorderColor": "#1f2937", "primaryTextColor": "#111827", "lineColor": "#374151", "titleColor": "#111827", "edgeLabelBackground": "#e5e7eb"}}}%%
+flowchart LR
+  subgraph SCHEDULE["Nightly, 2 AM (one run at a time)"]
+    PREFECT["Prefect: nightly_flow.py, flow nightly-ri<br/>(used here)"]
+    CRON["cron: run_nightly.sh<br/>(alternative)"]
+  end
+
+  subgraph SOURCES["Sources (external, public)"]
+    direction TB
+    SN["Fetched nightly<br/>FEMA flood zones (03)<br/>Census tracts and counties (04, 06)<br/>USGS gauges and daily values (09-11)<br/>FEMA NFIP claims and policies (19, 20)<br/>NOAA Storm Events (21, 22)<br/>NWS flood stages and crests (25)<br/>USGS and NOAA water levels (27, 29)"]
+    SH["Fetched on new release<br/>USACE National Structure Inventory (12)<br/>USGS watersheds (13)<br/>MRLC land cover (14) (optional, not yet used)<br/>USA Structures buildings (16)<br/>Census counties and county subdivisions (17, 18)<br/>NWS forecast zones (23), GNIS places (24)<br/>USGS peaks (26), NOAA tide stations (28)"]
+  end
+
+  subgraph INGEST["Ingest (downloads only)"]
+    I1["ingest.sh and scripts/01_ingest_bronze.sh<br/>GDAL, curl, DuckDB, Python"]
+  end
+
+  subgraph LAKE["Lake"]
+    BRONZE["Bronze: data/bronze/<br/>raw, native CRS<br/>(land cover raster and gauge series catalog stop here)"]
+    SILVER["Silver: data/silver/, 21 files<br/>EPSG:4326, repaired, sorted"]
+    GATE{"Contract gate: checks.sh<br/>21 contracts"}
+    CATALOG["DuckLake: data/catalog/ and data/lake/<br/>21 lake.silver_* tables"]
+    subgraph GOLD["Gold: 25 tables, transform/10-76"]
+      direction TB
+      G1["Structures and buildings (10-50, 76)<br/>structures_master, buildings, structure_points,<br/>building_points, huc12_summary, huc12_occupancy,<br/>aoi_outline, outline_notes"]
+      G2["Towns and NFIP (59-65, 75)<br/>reporting_units, tract_unit_weights,<br/>unit_flood_exposure, unit_nfip_claims,<br/>unit_nfip_policies, unit_flood_summary,<br/>unit_timeline, nfip_notes"]
+      G3["Flood episodes (66-70)<br/>storm_flood_events, storm_event_units,<br/>unit_episodes, storm_name_check, storm_summary"]
+      G4["River and tide gauges (71-74)<br/>flood_gauges, gauge_episode_levels,<br/>episode_gauge_summary, gauge_notes"]
+    end
+    BRONZE -->|"optimize.sh"| SILVER
+    SILVER --> GATE
+    GATE -->|"refresh_lake.sh"| CATALOG
+    CATALOG -->|"transform.sh"| GOLD
+  end
+
+  NEXT["Flood episode dates from the<br/>gold tables, for the next night"]
+
+  subgraph SERVING["Serving"]
+    EXPORT["Web export (run after checks pass)<br/>scripts/10_export_web.sh: PMTiles and JSON in web/data/"]
+    PAGES["GitHub Pages: static map, MapLibre<br/>published by GitHub Actions"]
+    EXPORT -->|"commit and push"| PAGES
+  end
+
+  subgraph DELIVERY["Delivery"]
+    ME["Me: DuckDB CLI and UI"]
+    ANYONE["Anyone: the public map in a browser"]
+  end
+
+  BASEMAPS["Basemaps: OpenFreeMap, USGS imagery"]
+
+  subgraph CHECKS["Check scripts (run on demand)"]
+    direction TB
+    C1["check_lake.sh<br/>is the lake consistent with itself?"]
+    C2["check_sources.py<br/>does it agree with outside figures?"]
+    C3["check_map.py<br/>does the map load and work?"]
+    C4["verify_rebuild.sh<br/>does a rebuild from bronze match?"]
+    C5["07_double_run.sh<br/>does a second run change nothing?"]
+  end
+
+  SN --> I1
+  SH --> I1
+  I1 --> BRONZE
+  NEXT -.-> I1
+  GOLD -->|"gold tables"| EXPORT
+  CATALOG -->|"silver flood zones"| EXPORT
+  CATALOG --> ME
+  PAGES --> ANYONE
+  BASEMAPS --> ANYONE
+
+  SCHEDULE -.->|"ingest, optimize, gate, refresh, transform"| I1
+
+  C1 -.-> CATALOG
+  C2 -.-> GOLD
+  C3 -.->|"local copy of the map"| PAGES
+  C4 -.-> LAKE
+  C5 -.-> SCHEDULE
+
+  style SOURCES fill:#fdf2f8,stroke:#e879c6
+  style INGEST fill:#f0fdf9,stroke:#5eead4
+  style LAKE fill:#fff7ed,stroke:#fdba74
+  style GOLD fill:#ffedd5,stroke:#fdba74
+  style SERVING fill:#eff8ff,stroke:#7dd3fc
+  style DELIVERY fill:#f0fdf4,stroke:#86efac
+  style SCHEDULE fill:#f3f4f6,stroke:#9ca3af
+  style CHECKS fill:#f3f4f6,stroke:#9ca3af
 ```
-public sources ──▶ bronze ──▶ silver ──▶ gate ──▶ lake
-                  (raw,       (EPSG:4326,  (contract  (DuckLake catalog:
-                  native CRS)  optimized    checks)    names, snapshots,
-                               GeoParquet)             time travel)
-```
+
+Open the full-size diagram: [docs/architecture.svg](docs/architecture.svg)
 
 | Layer | Where | What it is |
 |---|---|---|
 | **Bronze** | `data/bronze/` | the source data as landed, raw: native CRS, fields as delivered, saved as (Geo)Parquet (rasters as GeoTIFF) |
 | **Silver** | `data/silver/` | one Parquet file per layer: GeoParquet in EPSG:4326 with a `bbox` column, Hilbert-sorted over the area of interest, ZSTD (valid MULTIPOLYGONs, or POINTs for gauges and structures); the daily gauge values are a plain table |
-| **Lake** | `data/catalog/` and `data/lake/` | a DuckLake catalog over the silver tables, with every change kept as a snapshot, plus the five gold tables built by `transform/` (`structures_master`, `huc12_summary`, `huc12_occupancy`, `buildings`, `aoi_outline`) |
+| **Lake** | `data/catalog/` and `data/lake/` | a DuckLake catalog over the silver tables, with every change kept as a snapshot, plus the 25 gold tables built by `transform/` |
 
 `data/` is not in git; the pipeline rebuilds it.
 
