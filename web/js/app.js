@@ -620,7 +620,7 @@
   }
 
   // The layer switches in the order of layerList, each with its own legend rows
-  // under it; the color key shared by building outlines and NSI points goes
+  // under it; the color key shared by building outlines and structure points goes
   // after the last layer it covers
   function buildLayerToggles() {
     const box = $('layer-toggles');
@@ -705,8 +705,9 @@
         const cell = el('td', 'mid');
         if (r[col.overlay]) {
           const sym = el('span', 'sym ' + (col.kind === 'swatch' ? '' : col.kind));
-          // a dashed row is an outline only, with no fill
-          if (r.dashed) { sym.classList.add('dashed'); sym.style.borderColor = r[col.overlay]; }
+          // a dashed row is an edge only, with no fill: a dashed outline for a
+          // swatch, a ring for a point
+          if (r.dashed) { sym.classList.add(col.kind === 'swatch' ? 'dashed' : 'ring'); sym.style.borderColor = r[col.overlay]; }
           else sym.style.background = r[col.overlay];
           cell.appendChild(sym);
         } else {
@@ -1385,6 +1386,7 @@
     const zoomOf = (id) => C.overlays.find((o) => o.id === id).auto.on;
     layersHelp.set(C.layersHelp.paragraphs.map((text) => text
       .replace(/\{grey_scale\}/g, scaleAt(C.overlays.find((o) => o.id === 'structures').outsideFrom, lat))
+      .replace(/\{ring_scale\}/g, scaleAt(11, lat))
       .replace(/\{popup_scale\}/g, scaleAt(C.overlays.find((o) => o.id === 'structures').popupFrom, lat))
       .replace(/\{outlines_scale\}/g, scaleAt(zoomOf('buildings'), lat))));
 

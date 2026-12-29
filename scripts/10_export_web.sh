@@ -109,6 +109,10 @@ card_settings() {
       MIN_ZOOM=7; MAX_ZOOM=9; TARGET_BYTES=1048576; TARGET_LABEL="1 MB"
       CARD_FLAGS="--drop-rate=1 --no-feature-limit --no-tile-size-limit"
       ALL_ZOOMS=1 ;;
+    "Building points")
+      MIN_ZOOM=7; MAX_ZOOM=14; TARGET_BYTES=1048576; TARGET_LABEL="1 MB"
+      CARD_FLAGS="--drop-rate=1 --no-feature-limit --no-tile-size-limit"
+      ALL_ZOOMS=1 ;;
     "Building outlines")
       MIN_ZOOM=13; MAX_ZOOM=14; TARGET_BYTES=52428800; TARGET_LABEL="50 MB"
       CARD_FLAGS=""
@@ -120,7 +124,7 @@ card_settings() {
       MIN_ZOOM=7; MAX_ZOOM=12; TARGET_BYTES=1048576; TARGET_LABEL="1 MB"
       CARD_FLAGS="--detect-shared-borders --simplify-only-low-zooms --no-tiny-polygon-reduction" ;;
     *)
-      echo "No tippecanoe settings for card section '$1'. Sections: HUC12 polygons, FEMA flood-zone polygons, Gauge points, Structure points, Flood points, Building outlines, AOI outline, Town polygons." >&2
+      echo "No tippecanoe settings for card section '$1'. Sections: HUC12 polygons, FEMA flood-zone polygons, Gauge points, Structure points, Flood points, Building points, Building outlines, AOI outline, Town polygons." >&2
       exit 1 ;;
   esac
 }

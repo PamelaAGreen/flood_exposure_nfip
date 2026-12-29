@@ -204,6 +204,7 @@ select {
 .color-key .sym { display: inline-block; width: 1.2rem; height: 0.75rem; vertical-align: middle; border: 1px solid rgba(0, 0, 0, 0.25); }
 .color-key .sym.circle { width: 0.75rem; border-radius: 50%; }
 .color-key .sym.dashed { border: 2px dashed; }
+.color-key .sym.ring { border: 2px solid; }
 
 /* Legend */
 .legend-block { margin: 0; }

@@ -101,6 +101,7 @@ prints.
 | `flood_zones` | `lake.silver_fema_nfhl`, filtered to the SFHA and 0.2% polygons | 3 | 7,185 (+2 allowed misses) | 8–14 | 6.99 MB |
 | `structures` | `lake.structure_points` (in-AOI, non-phantom NSI points) | 10 | 360,613 | 10–14 | 27.05 MB |
 | `flood_points` | `lake.structure_points`, the same rows in the 100-year or additional-risk band | 1 | 31,628 | 7–9 | 0.42 MB |
+| `building_points` | `lake.building_points` (buildings in a flood band with no NSI point) | 2 | 6,444 | 7–14 | 0.73 MB |
 | `buildings` | `lake.buildings` | 12 | 397,288 | 13–14 | 20.24 MB |
 | `aoi_outline` | `lake.aoi_outline` | 1 | 1 | 6–14 | 0.08 MB |
 | `unit_timeline` (JSON) | `lake.unit_timeline` | 5 | 1,960 | none | 0.14 MB |
@@ -132,7 +133,8 @@ Notes on the table:
 - `flood_zones` keeps three columns (`FLD_ZONE`, `ZONE_SUBTY`, `SFHA_TF`). The
   filter repeats the 0.2% band rule from `transform/10_structures_master.sql`
   only to choose which polygons to draw.
-- `structures` are the NSI points, labeled "NSI points" on the map. The points
+- `structures` are the NSI points, shown on the map under "Structure points"
+  (with `building_points`). The points
   in the 100-year and additional-risk bands show from the whole-area view until
   the building outlines appear at zoom 13; those outside both fade in from zoom
   11. Every point is in every zoom of its file, and a point's details open from
@@ -331,6 +333,16 @@ with no linked building (3,281) keeps the band at its own location.
 FEMA zone at the point. 6,160 points differ from their point band: 6,123 are in
 a higher-risk band through their building and 37 in a lower one. The bands are
 17,401 SFHA, 14,227 0.2 PCT and 328,985 OUTSIDE.
+
+### `lake.building_points`
+
+One point, on the building's surface, for each building in a flood band with no
+NSI point: 6,444 (3,819 SFHA, 2,625 0.2 PCT). The map draws them with the
+structure points, with a dark ring from zoom 11, so the red and orange points
+include them: 38,072 in all. They add nothing to any count. Footprints: 968
+under 50 m², 3,013 from 50 to 100, 1,589 from 100 to 200 and 874 of 200 or
+more, so many are probably sheds or garages. No size filter is applied, as the
+town counts have none.
 
 ### `lake.aoi_outline`
 

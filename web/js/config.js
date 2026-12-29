@@ -45,6 +45,13 @@ const FLOOD_PAINT = {
 };
 // the 100-year points above the additional-risk ones
 const FLOOD_SORT = { 'circle-sort-key': ['match', ['get', 'flood_band'], 'SFHA', 1, 0] };
+// A building with no NSI record, as a point: the same colors, with a dark ring
+// from zoom 11. Farther out a ring would hide the color, so there is none.
+const BUILDING_POINT_PAINT = Object.assign({}, FLOOD_PAINT, {
+  'circle-stroke-color': COLORS.unmatchedLine,
+  'circle-stroke-width': ['step', ['zoom'], 0, 11, 0.6, 12, 0.8, 13, 1, 14, 1.2],
+  'circle-stroke-opacity': 1,
+});
 
 const CONFIG = {
   // What one reporting unit is called. Change it here for another area: every
@@ -154,6 +161,7 @@ const CONFIG = {
     flood_zones: { url: 'data/flood_zones.pmtiles', layer: 'flood_zones' },
     structures:  { url: 'data/structures.pmtiles',  layer: 'structures' },
     flood_points: { url: 'data/flood_points.pmtiles', layer: 'flood_points' },
+    building_points: { url: 'data/building_points.pmtiles', layer: 'building_points' },
     buildings:   { url: 'data/buildings.pmtiles',   layer: 'buildings' },
     aoi_outline: { url: 'data/aoi_outline.pmtiles', layer: 'aoi_outline' },
   },
@@ -535,12 +543,17 @@ const CONFIG = {
     },
   },
 
-  // NSI structure popup (a point).
+  // Popup of a structure point: an NSI point, or a building with no NSI record.
   structurePopup: {
     rows(p, f) {
       const has = (v) => v !== undefined && v !== null && v !== '';
       const bands = CONFIG.buildingPopup.bands;
       const lines = [];
+      // only a point standing for a building with no NSI record carries build_id
+      if (has(p.build_id)) {
+        if (has(p.flood_band)) lines.push(['Flood band', bands[p.flood_band] || p.flood_band]);
+        return { title: 'Building with no NSI record (no value or occupant data)', lines };
+      }
       const pair = (label, under, over) => {
         if (!has(under) && !has(over)) return;
         const part = (v, text) => (has(v) ? f.int(v) + ' ' + text : 'unknown ' + text);
@@ -653,7 +666,7 @@ const CONFIG = {
         '**River and tide gauges.** Each event also shows the National Weather Service flood category reached at river and tide gauges: minor, moderate or major. “Major at 6 of 9” means 6 of the 9 river gauges with a record for those dates reached major flood stage. A category applies at the gauge, not across the town/city. Some gauges have no record for older events. Flood categories are assigned by comparing past water levels with the flood stages the National Weather Service uses today. Those stages are revised over time as river channels, development and gauges change, so a past flood may be rated differently than it was at the time.',
       ] },
       { heading: 'Methods', blocks: [
-        '**Buildings.** Buildings are included as points from the National Structure Inventory (NSI) and as polygons approximating building footprints from USA Structures. A building is in a flood band if any part of its polygon touches the zone, per FEMA’s definition. The building polygons on the map are shaded by flood band using the same rule, so the shaded footprints agree with the counts in the town/city details. Each NSI point is shaded by the flood band of its linked building; a point with no linked building takes the band at its own location.',
+        '**Buildings.** Buildings are included as points from the National Structure Inventory (NSI) and as polygons approximating building footprints from USA Structures. A building is in a flood band if any part of its polygon touches the zone, per FEMA’s definition. The building polygons on the map are shaded by flood band using the same rule, so the shaded footprints agree with the counts in the town/city details. Each NSI point is shaded by the flood band of its linked building; a point with no linked building takes the band at its own location. A building in a flood band with no NSI point is shown by a point on its footprint, with a dark ring when zoomed in. It counts as a building but adds no value or occupants.',
         '**Building value and occupants.** Building value and occupants come from the NSI. Building value is the depreciated cost of replacing the structure, excluding land; it does not represent market value or the full cost to rebuild, and it tends to run low. Occupants are modeled for 2 AM and 2 PM. Each NSI point is linked to the USA Structures polygon it falls in, or the nearest polygon within 20 meters. Polygons with a dashed outline have no NSI point: they count as buildings but add no building value or occupants.',
         '**Flood events.** NOAA records inland floods with location points and a place name, and coastal floods by National Weather Service forecast zone. Inland events are placed in every town/city containing one of their location points. Events with no location points are placed by place name, matched to a town/city through Census and USGS place names. Coastal events are placed in every town/city in the forecast zone. The location points were checked against the place names: where a record has both, they fall in the same town/city about {name_agree_pct} percent of the time, and {name_near_agree_pct} percent when the point is within half a mile of the named place.',
         'NOAA’s damage estimates are not included because they are incomplete and unreliable: {damage_missing_pct} percent of the flood records have none, {damage_zero_clause}and large figures can be county totals attached to one place.',
@@ -696,11 +709,12 @@ const CONFIG = {
   layersHelp: {
     label: 'When layers appear',
     paragraphs: [
-      'NSI points in the 100-year zone (dark red) and with additional risk (orange) show from the whole-area view, every one of them, so you can see where flood-exposed buildings cluster. Zoomed out they overlap: deeper color means more points close together.',
+      'Structure points in the 100-year zone (dark red) and with additional risk (orange) show from the whole-area view, every one of them, so you can see where flood-exposed buildings cluster. Zoomed out they overlap: deeper color means more points close together.',
       'A point is shaded by the flood band of its building, so it can differ from the zone at the point itself.',
+      'Red and orange points with a dark ring (seen from about {ring_scale} and closer) are buildings in a flood band with no NSI record.',
       'Additional risk means buildings outside the 100-year flood zone that fall in the 500-year flood zone.',
       'Grey “outside both” points appear only when zoomed in (about {grey_scale} and closer), fading in. Click a point for its details from about {popup_scale}.',
-      'The NSI points switch off at about {outlines_scale}, where the building outlines appear. You can turn them back on there.',
+      'The structure points switch off at about {outlines_scale}, where the building outlines appear. You can turn them back on there.',
       'Building outlines appear when zoomed in to a neighborhood (about {outlines_scale} and closer). Each is filled by its flood band; a dashed outline marks a building with no NSI record (no value or occupant data).',
       'A switch is greyed out where the view is too far out to draw its layer. Scales are approximate.',
     ],
@@ -710,7 +724,7 @@ const CONFIG = {
   // drawing order)
   layerList: ['buildings', 'structures', 'flood_zones'],
 
-  // One color key for building outlines and NSI points, shown while either is
+  // One color key for building outlines and structure points, shown while either is
   // on: a column per overlay id (null: that layer has no such color)
   colorKey: {
     heading: 'Colors',
@@ -719,7 +733,7 @@ const CONFIG = {
       { label: '100-year',        buildings: COLORS.structSfha,        structures: COLORS.structSfha },
       { label: 'Additional risk', buildings: COLORS.structPct02,       structures: COLORS.structPct02 },
       { label: 'Outside both',    buildings: COLORS.buildingOutside,   structures: COLORS.structOutside },
-      { label: 'No NSI record (no value or occupant data)', buildings: COLORS.unmatchedLine, structures: null, dashed: true },
+      { label: 'No NSI record (no value or occupant data)', buildings: COLORS.unmatchedLine, structures: COLORS.unmatchedLine, dashed: true },
     ],
   },
 
@@ -811,7 +825,7 @@ const CONFIG = {
     },
     {
       id: 'structures',
-      label: 'NSI points',   // used by the toggle and the legend
+      label: 'Structure points',   // used by the toggle and the legend
       source: 'structures',
       // on from the whole-area view, off where the building outlines appear
       auto: { on: 0, off: 13 },
@@ -838,6 +852,13 @@ const CONFIG = {
           'circle-opacity': ['interpolate', ['linear'], ['zoom'], OUTSIDE_FROM, 0, 12, 0.6, 13, 0.9],
           'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12, 0.6, 13, 0.9],
         },
+      }, {
+        id: 'structures-circle-no-nsi',     // above the grey points, below the NSI flood points
+        type: 'circle',
+        source: 'building_points',
+        'source-layer': 'building_points',
+        layout: FLOOD_SORT,
+        paint: BUILDING_POINT_PAINT,
       }, {
         id: 'structures-circle-flood-far',
         type: 'circle',

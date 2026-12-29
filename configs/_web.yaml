@@ -152,6 +152,21 @@ layers:
     layer: flood_points
     card: Flood points
 
+  # Buildings in a flood band with no NSI point (transform/42), drawn with the
+  # structure points. build_id in the tiles is how the popup knows one.
+  - name: building_points
+    source: lake.building_points
+    filter: none
+    order_by: build_id
+    columns:
+      - build_id
+      - flood_band
+    output:
+      format: pmtiles
+      path: web/data/building_points.pmtiles
+    layer: building_points
+    card: Building points
+
   - name: buildings
     source: lake.buildings
     filter: none
@@ -438,7 +453,7 @@ layers:
 notes: >
   Row counts at design time: huc12 76, huc12_occupancy 387, flood_zones 7,187,
   gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,613, flood_points
-  31,628, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150, storm_summary 1, flood_gauges 13,
+  31,628, building_points 6,444, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150, storm_summary 1, flood_gauges 13,
   gauge_levels 1,690, episode_gauges 130, gauge_notes 1,
   nfip_notes 1.
   The map uses towns, flood_zones, structures, flood_points, buildings, aoi_outline,

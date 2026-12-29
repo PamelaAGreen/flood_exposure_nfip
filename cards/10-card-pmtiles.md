@@ -59,6 +59,14 @@ The decisions, in order, with starting values. No hard rules exist; these are un
 * Why a separate file: adding zooms 7-9 to the structure points would put all 360,613 points in a few tiles.
 * **Result (Rhode Island):** 0.42 MB (439,152 bytes) against the 1 MB target; 31,628 points at zooms 7, 8 and 9; points are shaded by their building’s band (`lake.structure_points`).
 
+## Building points (6,444 features, zoom 7-14, under 1 MB)
+
+* Buildings in a flood band with no NSI point (`lake.building_points`), drawn with the structure points.
+* `--minimum-zoom=7 --maximum-zoom=14`: one file for every zoom the points show at.
+* `--drop-rate=1 --no-feature-limit --no-tile-size-limit`: every point is in every zoom. The export checks the count at every zoom.
+* Columns: `flood_band` (the colour) and `build_id` (how the popup tells these from NSI points).
+* **Result (Rhode Island):** 0.73 MB (766,083 bytes) against the 1 MB target; 6,444 points at every zoom from 7 to 14.
+
 ## Building outlines (397,288 features, zoom 13-14, under 50 MB)
 
 * `--minimum-zoom=13 --maximum-zoom=14`: an outline is not readable below zoom 13; the structure points carry the picture at lower zooms.
