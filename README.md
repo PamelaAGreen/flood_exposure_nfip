@@ -225,7 +225,7 @@ prefect server start
 
 # Terminal 2: the flow, waiting for 2 AM
 mamba activate mgis
-cd ~/Desktop/Career/Python/natural_hazard_pipeline
+cd ~/Desktop/Career/Python/flood_exposure_nfip
 python3 nightly_flow.py
 ```
 
