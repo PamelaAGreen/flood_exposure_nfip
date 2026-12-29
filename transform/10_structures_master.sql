@@ -1,26 +1,25 @@
 -- transform/10_structures_master.sql
--- WHAT: one row per NSI structure (grain key: fd_id), with its nearest
---   Overture building, the HUC12 it sits in, its NSI population counts, and
+-- WHAT: one row per NSI structure (grain key: fd_id), with its nearest USA
+--   Structures building, the HUC12 it sits in, its NSI population counts, and
 --   its flood band.
 --   Every NSI point is kept; nothing is dropped.
 --
 -- MATCHING (design, verbatim):
---   Each point gets its nearest Overture building, measured in measure_crs
---   (EPSG:5070, configs/_aoi.yaml), searching within 100 m. Outbuildings are
---   excluded from matching: shed, garage, garages, carport, outbuilding,
---   roof, shelter, pavilion, hut, kiosk, toilets. NULL class and all other
---   classes count, since NSI includes residential and agricultural
---   structures. Ties go to the lowest building id, so the result is the same
---   every run.
+--   Each point gets its nearest USA Structures building
+--   (lake.silver_usa_structures), measured in measure_crs (EPSG:5070,
+--   configs/_aoi.yaml), searching within 100 m. Every building counts: the
+--   source has no outbuilding class to filter on. Ties go to the lowest
+--   BUILD_ID, so the result is the same every run. USA Structures is re-run by
+--   hand when a new release is published (config 16).
 --
 -- COLUMNS:
 --   fd_id        NSI structure id (grain key)
---   building_id  matched Overture id; NULL if the nearest building is
---                farther than near_m
---   dist_ovt_m   distance in metres to the nearest building (0 = inside);
+--   building_id  matched USA Structures BUILD_ID; NULL if the nearest building
+--                is farther than near_m
+--   dist_bld_m   distance in metres to the nearest building (0 = inside);
 --                NULL if none within 100 m
 --   no_fp        ftprntid starts with 'none' (case-insensitive)
---   is_phantom   no_fp AND (dist_ovt_m IS NULL OR dist_ovt_m > near_m)
+--   is_phantom   no_fp AND (dist_bld_m IS NULL OR dist_bld_m > near_m)
 --   occtype, val_struct, val_cont, found_ht, num_story, firmzone
 --                carried from NSI as they are
 --   fema_zone    FLD_ZONE of the FEMA flood hazard polygon the point falls in;
@@ -47,8 +46,8 @@
 --
 -- WHY EACH SOURCE WINS (survivorship):
 --   NSI wins every attribute and the geometry (the structure inventory is
---   the table's subject). Overture supplies only building_id and
---   dist_ovt_m. FEMA (lake.silver_fema_nfhl) supplies only fema_zone and
+--   the table's subject). USA Structures supplies only building_id
+--   and dist_bld_m. FEMA (lake.silver_fema_nfhl) supplies only fema_zone and
 --   fema_sfha.
 --
 -- FEMA (design, verbatim): the current flood zone comes from the FEMA
@@ -125,12 +124,15 @@
 --   in_aoi totals were 2 AM: 932,301 under 65 and 203,933 over; 2 PM: 897,999
 --   under and 196,934 over.
 --
--- near_m = 20 m, fixed. About the 98th percentile (21.2 m) of distances for
--- points with a real footprint id (ftprntid not starting with 'none',
--- measured over the 492,336 that have a building within 100 m); beyond it,
--- distances spread thinly to 100 m, so a point is more likely a building
--- Overture lacks than an offset point. At 20 m, 2,139 of the 7,128 'none'
--- points are flagged as phantoms (recorded at design time).
+-- near_m = 20 m, fixed, the same as the NSI link in transform 40. For points
+-- with a real footprint id (ftprntid not starting with 'none', measured over
+-- the 357,657 that have a building within 100 m, 2026-12-29), 95 percent are
+-- within 1.2 m and 98 percent within 5.4 m, so a point farther than 20 m is
+-- more likely a structure with no building than an offset point. At 20 m,
+-- 3,434 of the 7,128 'none' points are flagged as phantoms, 1,204 of them in
+-- the AOI. USA Structures is downloaded for the AOI only, so outside it the
+-- flag says nothing; every total filters on in_aoi first.
+-- Why not Overture: docs/architecture-decisions.md.
 -- NSI FAQ: https://www.hec.usace.army.mil/confluence/nsi/technicalreferences/latest/frequently-asked-questions
 --
 -- Reads lake tables only. Distances are measured in EPSG:5070, never in the
@@ -155,11 +157,8 @@ bld AS (     -- building boxes grown by the search distance
          ST_XMin(b.g) - p.search_m AS x0, ST_XMax(b.g) + p.search_m AS x1,
          ST_YMin(b.g) - p.search_m AS y0, ST_YMax(b.g) + p.search_m AS y1,
          p.cell_m
-  FROM (SELECT id, ST_Transform(geometry, 'EPSG:4326', 'EPSG:5070', always_xy := true) AS g
-        FROM lake.silver_overture_buildings
-        WHERE class IS NULL OR class NOT IN
-          ('shed', 'garage', 'garages', 'carport', 'outbuilding', 'roof', 'shelter',
-           'pavilion', 'hut', 'kiosk', 'toilets')) b
+  FROM (SELECT BUILD_ID AS id, ST_Transform(geometry, 'EPSG:4326', 'EPSG:5070', always_xy := true) AS g
+        FROM lake.silver_usa_structures) b
   CROSS JOIN params p
 ),
 bcell AS (   -- every grid cell a grown building box touches
@@ -209,7 +208,7 @@ hz AS (      -- the HUC12 polygon each point falls in (no overlaps, so at most o
 )
 SELECT n.fd_id,
        CASE WHEN b.d <= p.near_m THEN b.building_id END AS building_id,
-       b.d AS dist_ovt_m,
+       b.d AS dist_bld_m,
        coalesce(lower(n.ftprntid) LIKE 'none%', false) AS no_fp,
        coalesce(lower(n.ftprntid) LIKE 'none%', false) AND (b.d IS NULL OR b.d > p.near_m) AS is_phantom,
        n.occtype, n.val_struct, n.val_cont, n.found_ht, n.num_story, n.firmzone,

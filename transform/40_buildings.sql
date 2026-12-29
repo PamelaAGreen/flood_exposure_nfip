@@ -4,13 +4,9 @@
 --   points linked to it combined into one row. Buildings with no NSI point
 --   are kept (matched = false).
 --
--- WHY USA STRUCTURES, NOT OVERTURE (measured 2026-12-23): Overture missed
---   up to 72% of the buildings NSI points sit on in some tracts (tract
---   44007015000: 72.2%; 11 tracts are over 25%; 8,782 of 360,549 in_aoi,
---   non-phantom points overall, 2.4%). USA Structures (FEMA / Oak Ridge
---   National Laboratory, lake.silver_usa_structures) has a building within
---   20 m of 357,045 of those 360,549 points (99.0%), and in the 11 worst
---   tracts only 125 of 12,214 points (1.0%) have none.
+-- WHY USA STRUCTURES: docs/architecture-decisions.md. It has a building within
+--   20 m of 357,332 of the 360,613 in_aoi, non-phantom points (99.1%,
+--   2026-12-29).
 --
 -- AOI COUNTIES (design, verbatim): a building is in the table when its FIPS
 --   (the USA Structures county code) is one of the AOI counties, read from
@@ -44,8 +40,7 @@
 --   location link, which covers 99.0% of points.
 --
 -- NO OUTBUILDING FILTER: OUTBLDG is empty in all 397,288 buildings, so there
---   is nothing to filter on (transform 10 filters Overture's class, which
---   USA Structures does not have). Sheds and garages are in the table. At
+--   is nothing to filter on. Sheds and garages are in the table. At
 --   design time 63,722 buildings (16.0%) had no NSI point, 83% of them
 --   Residential.
 --
@@ -118,12 +113,10 @@
 --   single occtype describes the building. main_occtype is kept as the
 --   single-code summary.
 --
--- NOT IN THIS TABLE: NSI points with no building within 20 m (3,504 at
---   design time: in_aoi, not phantom) stay on the NSI points layer. Phantom
---   points (is_phantom, decided in transform 10 against Overture) are not
---   linked either; 287 of the 1,268 in_aoi phantoms do have a USA
---   Structures building within 20 m, which transform 10 may want to
---   reconsider.
+-- NOT IN THIS TABLE: NSI points with no building within 20 m (3,281 on
+--   2026-12-29: in_aoi, not phantom) stay on the NSI points layer. Phantom
+--   points (is_phantom, decided in transform 10 by the same 20 m rule against
+--   USA Structures) have no building to link to.
 --
 -- COLUMNS:
 --   build_id, occ_cls (USA Structures OCC_CLS), matched, n_nsi, use_type,

@@ -34,7 +34,7 @@
 --   in transform 10). in_aoi leaves out the Connecticut and Massachusetts
 --   structures that NSI's bounding rectangle pulls in. is_phantom leaves out
 --   points with no building footprint that sit farther than near_m from any
---   building, which are more likely a building Overture lacks than a real
+--   building, which are more likely to have no building than to be a real
 --   structure at that point.
 --
 -- FLOOD BANDS (design, verbatim): the band is flood_band from
