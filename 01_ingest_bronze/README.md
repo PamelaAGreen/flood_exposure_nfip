@@ -1,5 +1,7 @@
 # 01 — Ingest Bronze
 
+*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
+
 Land every source raw, with the simplest tool that works for each one,
 described by one small YAML config per pipeline. Builds on the no-fuss
 ingest kit from [Matt Forrest's SpatialLab (Modern GIS)](https://forrest.nyc/go/spatial-lab/),

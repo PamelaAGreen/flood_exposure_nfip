@@ -1,5 +1,7 @@
 # 05 — Data Contracts and the Gate
 
+*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
+
 Promise what each silver table looks like, test those promises every
 night, and refuse to refresh the lake when one is broken. Builds on the
 contracts kit from

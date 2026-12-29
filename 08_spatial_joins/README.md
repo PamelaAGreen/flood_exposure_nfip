@@ -1,5 +1,7 @@
 # 08 — Spatial Joins
 
+*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
+
 Join the structures to watersheds and flood zones with point-in-polygon
 joins, keep the grain, and summarize every watershed by flood band and
 gauges, then split the structures in each watershed and band by occupancy

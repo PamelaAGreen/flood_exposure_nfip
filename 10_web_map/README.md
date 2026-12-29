@@ -75,8 +75,6 @@ Used by this step (elsewhere in the repo):
   `contracts/silver_census_cb_counties.yaml`) and lake registration. A new
   `land_arcgis_paged` method in `scripts/01_ingest_bronze.sh` pages by
   OBJECTID.
-- `configs/01_overture_buildings.yaml`: the pinned release moved to
-  2026-12-16.0.
 - `web/`: `index.html`, `css/style.css`, `js/config.js` (every label, color and
   setting), `js/app.js`, and `data/` (the tiles and the JSON).
 - `scripts/serve_web.py`: a local server that honors Range requests, because
@@ -306,24 +304,23 @@ One row per building (grain key `build_id`, the USA Structures `BUILD_ID`);
 | `pop2amu65`, `pop2amo65`, `pop2pmu65`, `pop2pmo65` | people at 2 AM and 2 PM, under 65 and 65 and over, summed |
 | `geometry` | the building outline (MULTIPOLYGON, EPSG:4326) |
 
-Grain check: 397,288 rows, 397,288 distinct `build_id`. Matched: 333,566.
-Unmatched: 63,722 (16.0%; 52,904 of them residential, 83%). The sum of `n_nsi`
-is 357,045, so 99.0% of the 360,549 in-AOI NSI points are linked, and 3,504 have
-no building within 20 m. 17,404 buildings have two or more points (the most is
-47); 12,859 of those (73.9%) have more than one occupancy code. By `use_type`:
-Residential 298,935, Non-residential 27,340, Mixed 7,291.
+Grain check: 397,288 rows, 397,288 distinct `build_id`. Matched: 333,775.
+Unmatched: 63,513 (16.0%; 52,697 of them residential, 83%). The sum of `n_nsi`
+is 357,332, so 99.1% of the 360,613 in-AOI NSI points are linked, and 3,281 have
+no building within 20 m. 17,481 buildings have two or more points (the most is
+47); 12,884 of those (73.7%) have more than one occupancy code. By `use_type`:
+Residential 299,144, Non-residential 27,335, Mixed 7,296.
 
 By `flood_band` (outline):
 
 | Band | Buildings | Structure value | Matched | Unmatched |
 |---|---:|---:|---:|---:|
-| `SFHA` | 18,951 | $12.52 billion | 15,119 | 3,832 |
-| `0.2 PCT` | 15,418 | $9.59 billion | 12,782 | 2,636 |
-| `OUTSIDE` | 362,919 | $148.88 billion | 305,665 | 57,254 |
+| `SFHA` | 18,951 | $12.53 billion | 15,132 | 3,819 |
+| `0.2 PCT` | 15,418 | $9.60 billion | 12,793 | 2,625 |
+| `OUTSIDE` | 362,919 | $148.96 billion | 305,850 | 57,069 |
 
-The first version of this table was built on Overture outlines, and the
-runbook shows it; Overture missed whole areas (see the results), so the
-outlines are now USA Structures, with the same design.
+Why USA Structures: the decision note in
+[`docs/architecture-decisions.md`](../docs/architecture-decisions.md).
 
 ### `lake.aoi_outline`
 
@@ -356,17 +353,10 @@ for drawing the edge of the area, not for measuring.
   inward: 96.5% of SFHA buildings (18,288 of 18,951) and 98.0% of 500-year
   buildings (33,679 of 34,369) still touch the zone, so a few percent depend on
   a marginal touch.
-- **USA Structures over Overture.** Overture left 8,782 NSI points (2.4%)
-  without a building, and whole tracts nearly empty. USA Structures (FEMA and
-  ORNL) has 397,288 buildings for the state. It is added by hand, outside the
-  nightly, with its own silver table, contract and lake registration.
-- **USA Structures only; no combining with Overture.** Neither source is
-  consistently better. USA Structures outlines are blocky and can be offset;
-  Overture splits some buildings into pieces and misses others. Combining them
-  would mix the two qualities and add complexity (which outline wins, how to
-  merge pieces, what to do with an outline in only one source), so the layer
-  uses one source and one rule. The comparison is under "Building outline
-  accuracy" below.
+- **USA Structures for the outlines.** It has 397,288 buildings for the state.
+  It is added by hand, outside the nightly, with its own silver table, contract
+  and lake registration. Why not Overture:
+  [`docs/architecture-decisions.md`](../docs/architecture-decisions.md).
 - **The link is by location, not by ID.** An NSI point links to the nearest
   building within 20 m (ties go to the lowest `BUILD_ID`), measured in
   `measure_crs`. The NSI `usastrucid` matches a `BUILD_ID` for only 12.9% of
@@ -375,9 +365,6 @@ for drawing the edge of the area, not for measuring.
 - **Trimmed columns.** Dropping three columns from the buildings layer cut it
   from 48.31 MB to 21.48 MB (56%). A clicked building can no longer be traced
   to the lake by ID.
-- **The Overture pin moves by hand.** Release 2026-10-21.0 was removed from S3,
-  and the nightly reported DEGRADED. I moved the pin to 2026-12-16.0 and
-  rebuilt everything downstream, then re-exported.
 - **Town totals count buildings by outline.** `lake.unit_flood_summary` comes
   from the building layer (the any-part rule), so the town numbers match the
   outlines. The older subbasin tables (`lake.huc12_summary`) counted NSI points
@@ -424,36 +411,22 @@ least one NSI point), the band by outline against the band by point:
 
 | | By outline | By point | Missed by points |
 |---|---:|---:|---:|
-| SFHA, buildings | 15,119 | 12,155 | 2,987 (19.8%) |
-| SFHA, structure value | $12,522.0M | $7,299.0M | $5,238.2M (41.8%) |
-| SFHA, people at night | 46,423 | 30,765 | 15,748 |
-| SFHA, people by day | 62,244 | 33,716 | 28,621 |
-| 500-year, buildings | 27,901 | 24,610 | 3,307 (11.9%) |
-| 500-year, structure value | $22,114.2M | $18,111.5M | $4,010.3M (18.1%) |
-| 500-year, people at night | 87,688 | 71,185 | 16,569 |
-| 500-year, people by day | 123,139 | 95,458 | 27,708 |
+| SFHA, buildings | 15,132 | 12,169 | 2,990 (19.8%) |
+| SFHA, structure value | $12,527.2M | $7,304.8M | $5,239.4M (41.8%) |
+| SFHA, people at night | 46,456 | 30,802 | 15,754 |
+| SFHA, people by day | 62,256 | 33,729 | 28,623 |
+| 500-year, buildings | 27,925 | 24,636 | 3,308 (11.8%) |
+| 500-year, structure value | $22,124.3M | $18,122.6M | $4,010.4M (18.1%) |
+| 500-year, people at night | 87,755 | 71,255 | 16,570 |
+| 500-year, people by day | 123,160 | 95,480 | 27,708 |
 
 "Missed by points" counts buildings the outline puts in the zone and the point
 puts outside it. It is not "by outline minus by point", because a few buildings
-go the other way (23 in the SFHA case). Counting every building (matched or not), 18,951 are in the SFHA by outline
+go the other way (27 in the SFHA case). Counting every building (matched or not), 18,951 are in the SFHA by outline
 and 34,369 in the 500-year extent. The cross-tab of matched buildings (outline
-band, point band) has 12,132 SFHA/SFHA, 1,856 SFHA/0.2 PCT, 1,131
-SFHA/OUTSIDE, 10,591 0.2 PCT/0.2 PCT, 2,176 0.2 PCT/OUTSIDE and 305,649
-OUTSIDE/OUTSIDE, with 15 0.2 PCT/SFHA, 8 OUTSIDE/0.2 PCT and 8 OUTSIDE/SFHA.
-
-**Overture against USA Structures coverage.**
-
-- Overture left 8,782 of 360,549 in-AOI NSI points (2.4%) without a building;
-  USA Structures leaves 3,504 (about 1.0%) with none within 20 m.
-- Of 247 census tracts, 11 had more than 25% of their points unmatched on
-  Overture, all in county 44007. The worst was 44007015000, 72.2% (904 of
-  1,252 points). The 11 hold 12,214 points, 5,867 of them unmatched (48.0%).
-  With USA Structures, 125 of those 12,214 (1.0%) have no building within 20 m.
-- In the three worst tracts USA Structures has 1,363, 1,118 and 963 polygons,
-  against 181, 172 and 194 Overture buildings and 1,252, 1,003 and 915 NSI
-  points. In a comparison tract (44007011901) the three agree within about 4%:
-  1,142, 1,154 and 1,108.
-- Matched buildings: Overture 328,908, USA Structures 333,566.
+band, point band) has 12,142 SFHA/SFHA, 1,858 SFHA/0.2 PCT, 1,132
+SFHA/OUTSIDE, 10,600 0.2 PCT/0.2 PCT, 2,176 0.2 PCT/OUTSIDE and 305,831
+OUTSIDE/OUTSIDE, with 17 0.2 PCT/SFHA, 9 OUTSIDE/0.2 PCT and 10 OUTSIDE/SFHA.
 
 **The export checks.** All seven files pass: rows exported equal lake rows, the
 feature count at the maximum zoom equals lake rows (the flood zones with 2
@@ -462,17 +435,12 @@ under the card's target.
 
 ## Limits
 
-**Building outline accuracy.** I compared the two sources in the AOI counties
-(measured in EPSG:5070). Where both have a building, taking for each USA
-Structures building the Overture building it overlaps most (364,557 of
-397,288), the centroids are a median 2.8 m apart (90th percentile 6.0 m), the
-USA Structures outlines are a median 8% larger, and the median overlap
-(intersection over union) is 0.54 (10th to 90th percentile: 0.25 to 0.75). The
-flood band is set by the outline, so an offset outline can change a
-building's band. The 1 m test shows how much: shrinking each outline by 1 m
-still leaves 96.5% of 100-year (SFHA) buildings and 98.0% of 500-year
-buildings touching the zone. The outlines are approximate, and the map's About
-panel says they can be offset by a few metres from the imagery.
+**Building outline accuracy.** The flood band is set by the outline, so an
+offset outline can change a building's band. The 1 m test shows how much:
+shrinking each outline by 1 m still leaves 96.5% of 100-year (SFHA) buildings
+and 98.0% of 500-year buildings touching the zone. The outlines are
+approximate, and the map's About panel says they can be offset by a few metres
+from the imagery.
 
 ## Lessons
 
@@ -491,15 +459,14 @@ panel says they can be offset by a few metres from the imagery.
 - **A card's estimate from one county was far off.** I scaled Providence County
   to about 20 MB for the whole AOI; the real buildings build was 48.31 MB with
   15 columns, and 21.48 MB after trimming. Measure on the real build.
-- **The Overture release was removed from S3.** The pinned release vanished and
+- **A pin on a release can break.** A source's pinned release was removed and
   the nightly reported DEGRADED, but the contract gate passed the table because
-  its freshness limit is long. A pin on a release is a promise someone else
-  can break.
-- **Check data on the ground.** The Overture gap hid in the overall
-  figure (2.4% unmatched) and showed up by tract (up to 72.2%). A probe of USA Structures against the three worst tracts
-  and a comparison tract took six requests and decided the source.
+  its freshness limit is long.
+- **Check data on the ground.** A source's gaps hid in the overall figure and
+  showed up by tract. A probe of another source against the worst tracts took
+  six requests and decided the switch.
 - **A source switch leaves stale numbers behind.** After the switch, the card,
-  skill and notes still held Overture counts. The check is to search the repo
+  skill and notes still held the old counts. The check is to search the repo
   for the old number, then to re-measure the ones that cannot just be replaced.
 - **A claim in a note can be nearly true.** I wrote that ALAND and AWATER were
   "the same values" in two Census files; they differ by under 0.01%. The note
@@ -514,11 +481,6 @@ panel says they can be offset by a few metres from the imagery.
 
 - **RIGIS imagery.** The state's own imagery could replace the USGS imagery
   past zoom 16; not done.
-- **Combining Overture and USA Structures outlines.** Decided against it (see
-  Decisions); the layer uses USA Structures alone.
-- **Phantoms with a USA Structures building nearby.** 287 of the 1,268 in-AOI
-  phantoms have a USA Structures building within 20 m. They stay phantoms,
-  because `transform/10_structures_master.sql` still uses Overture.
 - **Subbasins and USGS gauge locations on the map.** The map no longer shows
   them, and the gauge-gap outline went with them. `lake.huc12_summary`, `lake.huc12_occupancy`
   and the gauge tables are still built nightly.

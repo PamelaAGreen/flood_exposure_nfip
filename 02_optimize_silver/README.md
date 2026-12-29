@@ -1,5 +1,7 @@
 # 02 — Optimize Silver
 
+*Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
+
 Turn every vector bronze layer into an optimized silver layer: one CRS,
 one sort order, and storage settings chosen deliberately, then prove the
 improvement with numbers. Builds on the formats kit from

@@ -2,10 +2,8 @@ flowchart LR
   PREFECT["Prefect - runs the nightly-ri flow at 2 AM New York time (retries, run history, dashboard)"]
 
   subgraph SOURCES["Sources (external, public, none produced by me)"]
-    S1["Overture Maps buildings (S3, pinned release)"]
     S3["FEMA National Flood Hazard Layer (one ZIP per AOI county, Rhode Island)"]
     S4["Census TIGER tracts and counties (ZIP)"]
-    S5["USFS Wildfire Risk to Communities (Excel)"]
     S6["USGS Water Data OGC API (stream, tidal and coastal gauge locations, series catalog, daily values)"]
     S7["USACE National Structure Inventory (API, run by hand)"]
     S8["USGS WBD HUC12 (ArcGIS REST service, run by hand)"]
@@ -29,7 +27,7 @@ flowchart LR
     direction LR
     BRONZE["Bronze: data/bronze/ - bronze_layer.parquet in native CRS, plus land cover raster"]
     SILVER["Silver: data/silver/ - silver_layer.parquet, EPSG:4326, repaired, Hilbert sorted, bbox column"]
-    CATALOG["DuckLake catalog: data/catalog/groundwork.ducklake, data in data/lake/ - twenty-two lake.silver_* tables"]
+    CATALOG["DuckLake catalog: data/catalog/groundwork.ducklake, data in data/lake/ - twenty-one lake.silver_* tables"]
     GOLD["Gold: lake.structures_master, lake.huc12_summary, lake.huc12_occupancy, lake.buildings, lake.aoi_outline, and the town tables lake.unit_flood_exposure, lake.unit_nfip_claims, lake.unit_nfip_policies, lake.unit_flood_summary, the timeline lake.unit_timeline, and the flood episode tables lake.storm_flood_events, lake.storm_event_units, lake.unit_episodes, lake.storm_name_check, lake.storm_summary, and the gauge tables lake.flood_gauges, lake.gauge_episode_levels, lake.episode_gauge_summary, lake.gauge_notes, and lake.nfip_notes"]
     BRONZE -->|"Optimize: scripts/02_optimize_silver.sh - DuckDB"| SILVER
     CATALOG -->|"Transform: transform.sh - DuckDB SQL"| GOLD
@@ -48,7 +46,7 @@ flowchart LR
     D2["Anyone: opens the public map in a browser"]
   end
 
-  S1 & S3 & S4 & S5 & S6 & S7 & S8 & S9 & S10 & S11 & S12 & S13 & S14 & S15 & S16 & S17 & S18 --> I1
+  S3 & S4 & S6 & S7 & S8 & S9 & S10 & S11 & S12 & S13 & S14 & S15 & S16 & S17 & S18 --> I1
   GOLD -.->|"flood episode dates, for the next night"| I1
   I1 --> BRONZE
   SILVER --> GATE

@@ -274,12 +274,9 @@ set there with the CRS settings (`silver_crs: EPSG:4326` for storage,
 
 | Config | Source | In the lake |
 |---|---|---|
-| `01` | Overture Maps buildings | `silver_overture_buildings` |
 | `03` | FEMA flood hazard zones (NFHL) | `silver_fema_nfhl` |
 | `04` | Census tracts, 2020 | `silver_census_tracts` |
-| `05` | USFS wildfire risk, county scores (Excel, the AOI counties) | no, a table with no silver layer; joins to config 06 |
 | `06` | TIGER counties (the AOI counties) | `silver_tiger_counties` |
-| `07`, `08` | Landsat Heat Index & NOAA NCEI nClimGrid products | not run |
 | `09` | USGS stream gauge locations | `silver_usgs_gauge_locations` |
 | `10` | USGS gauge series catalog | no, a lookup for config 11 |
 | `11` | USGS daily gauge values, 2015 to now | `silver_usgs_gauge_daily` |
@@ -300,6 +297,10 @@ set there with the CRS settings (`silver_crs: EPSG:4326` for storage,
 | `28` | NOAA CO-OPS tide stations, with flood thresholds and datums, by hand | `silver_noaa_tide_stations` |
 | `29` | NOAA CO-OPS water levels around each flood episode | `silver_noaa_episode_levels` |
 
+Building outlines come from USA Structures, chosen over Overture, which left
+2.4% of NSI points without a building against 1.0%
+([why](docs/architecture-decisions.md)).
+
 ## Choosing an AOI
 
 The area of interest is set in `configs/_aoi.yaml`. It is either one state
@@ -319,7 +320,7 @@ What does not work yet:
   large state.
 - **Contract row floors.** The floors in `contracts/` are set for Rhode Island.
   The exact counts (counties 5, county subdivisions 39, tracts 250, HUC12s 76)
-  and the percentage floors (Overture, NSI, structures, flood hazard layer,
+  and the percentage floors (NSI, structures, flood hazard layer,
   gauges, NFIP) all fail the gate for a different AOI until they are reset.
 - **EPSG:5070 is for the lower 48 only.** `measure_crs` and the `EPSG:5070`
   typed in transforms 10, 40, 60 and 61 are CONUS Albers. They would give
