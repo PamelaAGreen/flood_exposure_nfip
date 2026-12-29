@@ -13,6 +13,7 @@
 #
 #   ./transform.sh           run, skipping transforms whose inputs are unchanged
 #   ./transform.sh --force   rebuild every transform regardless
+#   ./transform.sh --through NN   stop after transform NN (build_all.sh)
 set -e
 cd "$(dirname "$0")"
 
@@ -21,10 +22,12 @@ LAKE_DATA="data/lake/"
 CHECKSUMS="data/catalog/transform_checksums.tsv"   # file, sha256, snapshot, date
 
 FORCE=0
+THROUGH=""
 case "${1:-}" in
-  "")      ;;
-  --force) FORCE=1 ;;
-  *)       echo "Usage: $0 [--force]" >&2; exit 1 ;;
+  "")        ;;
+  --force)   FORCE=1 ;;
+  --through) THROUGH="${2:?Usage: $0 --through NN}" ;;
+  *)         echo "Usage: $0 [--force | --through NN]" >&2; exit 1 ;;
 esac
 
 # One scalar from the lake (a failing query aborts the run, loudly)
@@ -51,6 +54,8 @@ inputs_sum() {
 }
 
 for f in transform/[0-9]*.sql; do
+  NUM=$(basename "$f"); NUM=${NUM%%_*}
+  [ -z "$THROUGH" ] || [ "$NUM" -le "$THROUGH" ] || break
   echo "--- $f ---"
 
   # Output table = the one this file creates; inputs = every other

@@ -14,6 +14,7 @@
   let stormSummary = null;     // the Storm Events figures (null until loaded)
   let gaugeNotes = null;
   let nfipNotes = null;       // the gauge figures in the text (transform 74)
+  let outlineNotes = null;     // the imagery year of the building outlines (transform 76)
   let notAssigned = null;      // the not-assigned file, summed (null until loaded)
   let notAssignedFailed = false;
   let current = null;          // the last computed classes, used by the legend and the ranked list
@@ -91,7 +92,15 @@
       if (share === null || share === undefined) return '';
       return share < 0.5 ? C.nfipNotes.underOne : C.nfipNotes.noTotal.replace('{pct}', String(Math.round(share)));
     };
+    const imageryNote = () => {
+      const o = outlineNotes;
+      const O = C.outlineNotes;
+      if (!o || o.newest_year === null || o.newest_year === undefined) return O.plain;
+      const pct = Math.round(o.newest_pct);
+      return (pct >= 100 ? O.all : O.some.replace('{pct}', String(pct))).replace('{year}', String(o.newest_year));
+    };
     return {
+      imagery_note: imageryNote(),
       gauge_sparse: n && n.sparse_place
         ? G.sparse.replace('{place}', n.sparse_place).replace('{year}', String(n.sparse_readings_from)) : G.sparsePlain,
       gauge_nos: n && n.nos_date
@@ -112,7 +121,7 @@
   }
   const fill = (text) => {
     const t = tokens();
-    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|damage_zero_clause|no_total|name_agree_pct|name_near_agree_pct|gauge_sparse|gauge_nos)\}/g, (_, k) => t[k]);
+    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|damage_zero_clause|no_total|name_agree_pct|name_near_agree_pct|gauge_sparse|gauge_nos|imagery_note)\}/g, (_, k) => t[k]);
   };
 
   const bandById = (id) => C.bands.find((b) => b.id === id);
@@ -1432,6 +1441,12 @@
       nfipNotes = rows[0];
       renderAbout();
     }).catch((err) => showError(C.nfipNotes.loadFailed + ': ' + err.message, err));
+
+    // The imagery year of the building outlines, quoted by About
+    fetchJson(C.outlineNotes.url).then((rows) => {
+      outlineNotes = rows[0];
+      renderAbout();
+    }).catch((err) => showError(C.outlineNotes.loadFailed + ': ' + err.message, err));
 
     // The gauge figures the "?" and About quote
     fetchJson(C.gaugeNotes.url).then((rows) => {

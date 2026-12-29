@@ -147,15 +147,28 @@ duckdb -c "INSTALL ui;"
 **4. The first build,** from the repo root:
 
 ```bash
-./ingest.sh
-./optimize.sh
-scripts/03_build_datalake.sh setup
-./checks.sh
+scripts/build_all.sh
 ```
 
-NSI structures, land cover and the HUC12 watersheds change rarely or not
-at all (and the WBD service often returns 504s), so they're not in the
-nightly run; download and build them by hand (see step 01).
+It downloads every layer, including the ones the nightly run leaves out
+(NSI structures, building outlines, land cover, watersheds and the other
+rarely changing sources), then builds silver and the lake, checks the
+contracts, runs the transforms and exports the web files. It works in two
+passes, because three gauge layers read the lake while they download.
+Expect large downloads (the land cover ZIP alone is about 1.5 GB). If a
+source fails, run `scripts/build_all.sh --resume`: layers already landed
+are not downloaded again.
+
+**For another area of interest,** change these before building:
+
+- `configs/_aoi.yaml`: the area.
+- `configs/_place_names.csv`: a per-area file. It maps place names in NOAA
+  flood reports to towns by hand, and its rows are Rhode Island's. Keep the
+  header lines, delete the rows, and add your own as needed; the build
+  stops if a row names a town that isn't in your area.
+- `contracts/`: the row floors (`min_rows`) were set from Rhode Island's
+  counts, so the contract gate may fail on a smaller area.
+- `web/js/config.js`: the subtitle and other text that names Rhode Island.
 
 ## Two ways to work
 
@@ -218,9 +231,10 @@ scripts/lake.sh                                        # a DuckDB session with t
 scripts/lake_ui.sh                                     # the same, in the DuckDB UI
 ./checks.sh                                            # run the contract gate
 scripts/04_pipeline_orchestration.sh check             # the morning check
+scripts/07_double_run.sh                               # prove a rerun changes nothing: runs the real nightly twice
 ```
 
-The four numbered scripts print their usage when run with no arguments.
+The numbered step scripts 01 to 04 print their usage when run with no arguments.
 
 ## The nightly run
 

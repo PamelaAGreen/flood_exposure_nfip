@@ -452,15 +452,30 @@ layers:
     layer: none        # JSON table, no geometry, not tiled
     card: none
 
+  # The imagery year behind the building outlines, quoted by the map's About
+  # (transform 76).
+  - name: outline_notes
+    source: lake.outline_notes
+    filter: none
+    order_by: newest_year
+    columns:
+      - newest_year
+      - {name: newest_pct, round: 0}
+    output:
+      format: json
+      path: web/data/outline_notes.json
+    layer: none        # JSON table, no geometry, not tiled
+    card: none
+
 notes: >
   Row counts at design time: huc12 76, huc12_occupancy 387, flood_zones 7,187,
   gauges 506 (475 ST, 4 ST-TS, 27 OC-CO), structures 360,613, flood_points
   31,628, building_points 6,444, buildings 397,288, aoi_outline 1, towns 39, unit_not_assigned 5, unit_timeline 1,960, unit_episodes 1,150, storm_summary 1, flood_gauges 13,
   gauge_levels 1,690, episode_gauges 130, gauge_notes 1,
-  nfip_notes 1.
+  nfip_notes 1, outline_notes 1.
   The map uses towns, flood_zones, structures, flood_points, buildings, aoi_outline,
   unit_not_assigned, unit_timeline, unit_episodes, storm_summary, flood_gauges,
-  gauge_levels, episode_gauges, gauge_notes and nfip_notes; the
+  gauge_levels, episode_gauges, gauge_notes, nfip_notes and outline_notes; the
   huc12, huc12_occupancy and gauges entries stay so a gauge or subbasin map
   can be rebuilt from them, but their files are no longer in web/data/.
   The dollar columns are USACE modeled estimates (val_struct, val_cont), not

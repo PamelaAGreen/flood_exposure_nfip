@@ -282,6 +282,15 @@ const CONFIG = {
     loadFailed: 'The claims note did not load',
   },
 
+  // {imagery_note} in About: how recent the building outlines are, from the file
+  outlineNotes: {
+    url: 'data/outline_notes.json',
+    some: 'Here about {pct} percent are mapped from {year} imagery and the rest from older imagery, so newer buildings may be missing. ',
+    all: 'Here they are mapped from {year} imagery, so newer buildings may be missing. ',
+    plain: 'Newer buildings may be missing. ',
+    loadFailed: 'The building outline note did not load',
+  },
+
   gaugeNotes: {
     url: 'data/gauge_notes.json',
     sparse: 'Some gauges ({place} before {year}, for example) often have no record for an episode. ',
@@ -686,7 +695,7 @@ const CONFIG = {
       { heading: 'Data sources', id: 'data-sources', blocks: [
         { ul: [
           { id: 'src-nsi', text: '**Buildings, value and occupants:** [USACE National Structure Inventory](https://www.hec.usace.army.mil/confluence/nsi), 2026 release.' },
-          { id: 'src-outlines', text: '**Building polygons:** [USA Structures](https://gis-fema.hub.arcgis.com/pages/usa-structures) (FEMA and Oak Ridge National Laboratory), CC BY 4.0. In Rhode Island about 79 percent are mapped from 2025 imagery and the rest from older imagery, so newer buildings may be missing. Polygons can be offset a few meters from the imagery.' },
+          { id: 'src-outlines', text: '**Building polygons:** [USA Structures](https://gis-fema.hub.arcgis.com/pages/usa-structures) (FEMA and Oak Ridge National Laboratory), CC BY 4.0. {imagery_note}Polygons can be offset a few meters from the imagery.' },
           '**Flood zones:** [FEMA National Flood Hazard Layer](https://www.fema.gov/flood-maps/national-flood-hazard-layer).',
           { id: 'src-openfema', text: '**Flood insurance policies and claims:** [OpenFEMA](https://www.fema.gov/about/openfema/data-sets) NFIP Redacted Policies and Redacted Claims (v3). This product uses the Federal Emergency Management Agency’s OpenFEMA API, but is not endorsed by FEMA.' },
           '**Flood events:** [NOAA Storm Events Database](https://www.ncei.noaa.gov/access/storm-events-database/) (National Centers for Environmental Information), flood records since 1996.',
