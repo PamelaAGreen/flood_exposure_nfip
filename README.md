@@ -76,10 +76,10 @@ prompts, in order). Start there for the details.
 | **02 Optimize silver** | Reprojects, repairs geometry and writes optimized GeoParquet | [`02_optimize_silver/`](02_optimize_silver/) | `scripts/02_optimize_silver.sh` | `02-write-optimal-geoparquet` |
 | **03 Build the data lake** | Registers silver in DuckLake: table names, snapshots, rollback | [`03_build_datalake/`](03_build_datalake/) | `scripts/03_build_datalake.sh` | `03-set-up-ducklake`, `03-refresh-a-table`, `03-time-travel` |
 | **04 Orchestration** | Runs the whole pipeline every night at 2 AM and makes failures visible | [`04_pipeline_orchestration/`](04_pipeline_orchestration/) | `scripts/04_pipeline_orchestration.sh` | `04-schedule-with-cron`, `04-stand-up-prefect`, `04-schedule-with-prefect`, `04-check-last-night` |
-| **05 Contracts and the gate** | Tests each silver table against its contract before the lake is refreshed | [`05_data_contracts_gates/`](05_data_contracts_gates/) | `checks.sh` | `05-write-a-contract`, `05-run-the-gate`, `05-wire-the-gate` |
-| **06 Architecture** | Draws the system as it runs today and defends every box: a diagram, a decision log and named risks. No code | [`06_architecture/`](06_architecture/) | none | `06-draw-the-architecture`, `06-defend-the-architecture` |
+| **05 Contracts and the gate** | Tests each silver table against its contract before the lake is refreshed | [`05_data_contracts_gates/`](05_data_contracts_gates/) | `checks.sh` | `05-write-a-contract`, `05-run-the-gate` |
+| **06 Architecture** | Draws the system as it runs today and defends every box: a diagram, a decision log and named risks. No code | [`06_architecture/`](06_architecture/) | none | `06-draw-the-architecture` |
 | **07 Idempotency and transforms** | Proves the nightly run is safe to rerun, then builds derived lake tables from numbered SQL files, each with a grain check | [`07_idempotency_determinism/`](07_idempotency_determinism/) | `transform.sh` | `07-make-it-idempotent`, `07-add-a-transform`, `07-dev-sandbox` |
-| **08 Spatial joins** | Joins the structures to HUC12 watersheds and FEMA flood bands (SFHA, 0.2%, outside), summarizes each watershed with its gauges, and benchmarks the join in DuckDB and SedonaDB | [`08_spatial_joins/`](08_spatial_joins/) | `transform.sh` | `08-the-big-join`, `08-benchmark-an-engine`, `07-add-a-transform`, `07-dev-sandbox` |
+| **08 Spatial joins** | Joins the structures to HUC12 watersheds and FEMA flood bands (SFHA, 0.2%, outside), summarizes each watershed with its gauges, and benchmarks the join in DuckDB and SedonaDB | [`08_spatial_joins/`](08_spatial_joins/) | `transform.sh` | `07-add-a-transform`, `07-dev-sandbox` |
 | **10 Web map** | Exports the gold tables as PMTiles and JSON and publishes a static MapLibre map with GitHub Pages: towns colored by flood exposure, flood insurance policies and claims, a timeline with NOAA flood episodes and river and tide gauge flood categories, flood zones, one polygon per building, an outline of the area, and four basemaps | [`10_web_map/`](10_web_map/) | `scripts/10_export_web.sh` | `10-export-web-layers`, `07-add-a-transform`, `07-dev-sandbox` |
 
 **Architecture:** how the pieces fit together is in [`docs/architecture.mmd`](docs/architecture.mmd) (Mermaid diagram), with the reasons and named risks in [`docs/architecture-decisions.md`](docs/architecture-decisions.md).
@@ -175,6 +175,32 @@ by name, for example:
 Each step's runbook lists the prompts in order, with what should happen
 after each one. Paste one at a time, and don't move on until the current
 one lands.
+
+### Which skills to run
+
+**Once, to set up:**
+
+- `04-stand-up-prefect`: install and start the Prefect server.
+- `03-set-up-ducklake`: create the lake catalog, after silver is built.
+- `04-schedule-with-prefect` or `04-schedule-with-cron`: the nightly run.
+  Choose one. Both `nightly_flow.py` and `run_nightly.sh` are already in
+  the repo.
+
+**Everyday workflow:**
+
+| Task | Skills |
+|---|---|
+| Add a source | `01-add-a-pipeline`, `01-run-a-pipeline`, `02-write-optimal-geoparquet` |
+| Contracts | `05-write-a-contract`, `05-run-the-gate` |
+| Lake tables | `03-refresh-a-table` |
+| Transforms | `07-dev-sandbox`, `07-add-a-transform` |
+| Nightly check | `04-check-last-night` |
+| Web map | `10-export-web-layers` |
+
+**Occasionally:** `03-time-travel` (snapshots and rollback),
+`06-draw-the-architecture`, `07-make-it-idempotent`, and for rasters
+`02-write-optimal-cog`, `02-write-optimal-zarr` and
+`09-write-a-raster-script`.
 
 ### With the scripts
 

@@ -60,8 +60,7 @@ what you wish ran."
 ## This skill never
 
 - Proposes, suggests, or "improves" a design — even when asked.
-  If asked "what would you do?", the answer is: "Finish yours first,
-  then run 06-defend-the-architecture and I'll question it hard."
+  If asked "what would you do?", the answer is: "Finish yours first."
 - Fills a zone the user left empty (an empty zone is information)
 - Classifies a workload for them
 - Softens a stated reason in the decision log

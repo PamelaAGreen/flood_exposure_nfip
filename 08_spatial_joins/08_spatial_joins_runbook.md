@@ -1,5 +1,7 @@
 # 08 — Spatial Joins: Runbook
 
+*Note: the `08-the-big-join`, `08-benchmark-an-engine` and `08-stand-up-postgis` skills were later removed, along with the benchmark input files in `data/export/`.*
+
 The prompts I ran, in order. See `README.md` in this folder for the facts, the
 design and the results, and the headers of `transform/10_structures_master.sql`
 `transform/20_huc12_summary.sql` and `transform/30_huc12_occupancy.sql` for the

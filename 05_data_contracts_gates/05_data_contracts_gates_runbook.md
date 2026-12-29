@@ -2,6 +2,8 @@
 
 *Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
 
+*Note: the `05-wire-the-gate` skill was later removed; the gate it wired in is still part of the nightly run.*
+
 The prompts, in order. See `README.md` in this folder for the four
 geospatial clauses, the eight contracts, the decisions behind them, and
 the results.

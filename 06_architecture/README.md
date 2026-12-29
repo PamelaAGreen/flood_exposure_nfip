@@ -1,5 +1,7 @@
 # 06 — Architecture
 
+*Note: the `06-defend-the-architecture` skill was later removed.*
+
 Draw the Rhode Island pipeline as it runs today, then defend every box
 out loud. No code: the output is a diagram, a decision log and a list of
 risks accepted on purpose. Builds on the architecture kit from

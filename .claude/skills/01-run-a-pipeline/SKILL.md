@@ -39,22 +39,6 @@ COPY (
 
 Drop the WHERE clause if the config has no bbox. Some Parquet sources carry bbox struct columns; ask the user what the geometry/bbox columns are called — do not guess.
 
-### tool: duckdb (local PostGIS, incremental)
-
-```bash
-duckdb -c "
-INSTALL postgres; LOAD postgres;
-ATTACH 'dbname={source.dbname} host={source.host}' AS pg (TYPE postgres, READ_ONLY);
-COPY (
-  SELECT * FROM pg.{source.table}
-  WHERE {source.cursor_column} > COALESCE(
-    (SELECT max({source.cursor_column}) FROM read_parquet('{output.dir}/{output.file}')), '1900-01-01')
-) TO '{output.dir}/{output.file}_increment.parquet' (FORMAT PARQUET, COMPRESSION zstd);
-"
-```
-
-First run: if the output file doesn't exist yet, drop the WHERE clause and write the full table straight to `{output.file}`.
-
 ### tool: ogr2ogr (any vector file, zipped or remote)
 
 ```bash

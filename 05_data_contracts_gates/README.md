@@ -2,6 +2,8 @@
 
 *Removed 2026-12-29: Overture buildings (config 01), USFS wildfire risk (05), Landsat heat (07) and nClimGrid (08) are no longer in the repo; mentions of them below record what ran at the time.*
 
+*Note: the `05-wire-the-gate` skill was later removed; the gate it wired in is still part of the nightly run.*
+
 Promise what each silver table looks like, test those promises every
 night, and refuse to refresh the lake when one is broken. Builds on the
 contracts kit from

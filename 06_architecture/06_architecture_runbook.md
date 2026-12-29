@@ -1,5 +1,7 @@
 # 06 — Architecture: Runbook
 
+*Note: the `06-defend-the-architecture` skill was later removed.*
+
 The prompts I ran, in order. See `README.md` in this folder for the
 verdict and what was deferred, and `docs/architecture.mmd` and
 `docs/architecture-decisions.md` for the results. The kit's numbering is
