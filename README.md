@@ -151,13 +151,15 @@ scripts/build_all.sh
 ```
 
 It downloads every layer, including the ones the nightly run leaves out
-(NSI structures, building outlines, land cover, watersheds and the other
-rarely changing sources), then builds silver and the lake, checks the
+(NSI structures, building outlines, watersheds and the other rarely
+changing sources), then builds silver and the lake, checks the
 contracts, runs the transforms and exports the web files. It works in two
 passes, because three gauge layers read the lake while they download.
-Expect large downloads (the land cover ZIP alone is about 1.5 GB). If a
-source fails, run `scripts/build_all.sh --resume`: layers already landed
-are not downloaded again.
+Expect large downloads. If a source fails, run
+`scripts/build_all.sh --resume`: layers already landed are not downloaded
+again. The land cover raster (config 14) is skipped, because nothing in
+the pipeline reads it; add `--with-land-cover` to download it too (its ZIP
+is about 1.5 GB).
 
 **For another area of interest,** change these before building:
 

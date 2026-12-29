@@ -28,6 +28,9 @@ cval() { grep -E "^[[:space:]]*$2:" "$1" | head -1 | sed -E "s/^[[:space:]]*$2:[
 # one scalar from DuckDB (a failing query aborts the whole run, loudly)
 q() { duckdb -noheader -list -c "LOAD spatial; $1" | tail -1; }
 
+# a file's modification time in epoch seconds: GNU stat (Linux), else BSD (macOS)
+mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
+
 row() { printf '%-28s | %-12s | %-14s | %-14s | %s\n' "$1" "$2" "$3" "$4" "$5"; }
 verdict() { if [ "$1" = "1" ]; then echo PASS; else echo FAIL; EXIT=1; fi; }
 
@@ -93,8 +96,8 @@ for C in contracts/*.yaml; do
   [ "$N" -ge "$MINROWS" ] && R=1 || R=0
   row "$T" volume ">=$MINROWS" "$N" "$(verdict $R)"; [ "$R" = 1 ] || EXIT=1
 
-  # 6. FRESHNESS: file age vs max_age_hours (macOS stat)
-  AGE=$(( (NOW - $(stat -f %m "$F")) / 3600 ))
+  # 6. FRESHNESS: file age vs max_age_hours
+  AGE=$(( (NOW - $(mtime "$F")) / 3600 ))
   [ "$AGE" -le "$MAXAGE" ] && R=1 || R=0
   row "$T" freshness "<=${MAXAGE}h" "${AGE}h" "$(verdict $R)"; [ "$R" = 1 ] || EXIT=1
 

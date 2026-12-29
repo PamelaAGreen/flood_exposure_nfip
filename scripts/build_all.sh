@@ -7,6 +7,8 @@
 #
 # Usage (run from the repo root, with mgis active and .env filled in):
 #
+# The options can be combined.
+#
 #   scripts/build_all.sh
 #       Build from nothing. Stops if bronze files or a lake already exist.
 #
@@ -15,6 +17,10 @@
 #       not downloaded again; everything after the download runs again
 #       where its inputs changed. With every bronze file in place, nothing
 #       is downloaded.
+#
+#   scripts/build_all.sh --with-land-cover
+#       Also land the land cover raster (config 14). Left out by default:
+#       nothing in the pipeline reads it, and its ZIP is about 1.5 GB.
 #
 # Order, and why there are two passes: three layers read the lake while
 # they download.
@@ -26,7 +32,7 @@
 # transforms through 66. Pass 2 lands those three. The contract gate, all
 # the transforms and the web export follow.
 #
-# A new config must be added to PASS1 or PASS2 below (the script stops if
+# A new config must be added to PASS1, PASS2 or OPTIONAL below (the script stops if
 # one is missing), and to method_for in 01_ingest_bronze.sh.
 
 set -euo pipefail
@@ -34,22 +40,26 @@ cd "$(dirname "$0")/.."
 
 PASS1="fema_nfhl census_tracts tiger_counties
   usgs_gauge_locations usgs_gauge_series_catalog usgs_gauge_daily
-  usace_nsi_structures usgs_wbd_huc12 mrlc_land_cover usa_structures
+  usace_nsi_structures usgs_wbd_huc12 usa_structures
   census_cb_counties census_cb_cousub nfip_claims nfip_policies
   storm_events_details storm_events_locations
   nws_forecast_zones gnis_places nws_gauges noaa_tide_stations"
 PASS2="usgs_peaks usgs_episode_levels noaa_episode_levels"
+OPTIONAL="mrlc_land_cover"                              # --with-land-cover
 NO_SILVER="usgs_gauge_series_catalog mrlc_land_cover"   # no silver layer
 EPISODE_TRANSFORM=66                                   # makes lake.storm_flood_events
 UNUSED_WEB="huc12 huc12_occupancy gauges"               # layers the map no longer loads
 CATALOG="data/catalog/groundwork.ducklake"
 
 RESUME=0
-case "${1:-}" in
-  "")       ;;
-  --resume) RESUME=1 ;;
-  *)        echo "Usage: $0 [--resume]" >&2; exit 1 ;;
-esac
+LAND_COVER=0
+for arg in "$@"; do
+  case "$arg" in
+    --resume)          RESUME=1 ;;
+    --with-land-cover) LAND_COVER=1 ;;
+    *) echo "Usage: $0 [--resume] [--with-land-cover]" >&2; exit 1 ;;
+  esac
+done
 
 step() { echo; echo "######## $(date '+%H:%M:%S')  $1"; }
 die()  { echo "build_all: $1" >&2; exit 1; }
@@ -65,7 +75,7 @@ for tool in duckdb ogr2ogr gdal_translate gdalinfo curl jq unzip shasum python3 
 done
 for cfg in configs/[0-9]*.yaml; do
   name=$(awk '$1 == "name:" { print $2; exit }' "$cfg")
-  [[ " $(echo $PASS1 $PASS2) " == *" $name "* ]] || die "$cfg ($name) is in neither PASS1 nor PASS2 of this script"
+  [[ " $(echo $PASS1 $PASS2 $OPTIONAL) " == *" $name "* ]] || die "$cfg ($name) is not in PASS1, PASS2 or OPTIONAL of this script"
 done
 if [[ $RESUME -eq 0 ]] && { [[ -e "$CATALOG" ]] || compgen -G "data/bronze/*.parquet" > /dev/null; }; then
   die "data/ is not empty. This script is for a first build; to carry on after a failed one, use --resume."
@@ -108,6 +118,7 @@ lake() {
 }
 
 step "pass 1: bronze"; land $PASS1
+if [[ $LAND_COVER -eq 1 ]]; then land $OPTIONAL; fi
 step "pass 1: silver"; silver $PASS1
 step "pass 1: lake";   lake $PASS1
 step "pass 1: transforms through ${EPISODE_TRANSFORM}"; ./transform.sh --through "$EPISODE_TRANSFORM"

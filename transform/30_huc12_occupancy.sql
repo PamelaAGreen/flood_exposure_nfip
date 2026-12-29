@@ -47,6 +47,8 @@
 --   huc12, as there). flood_band is the one set in transform 10, not
 --   recomputed here.
 --
+-- The DOUBLE value sums are ordered by fd_id, as in transform 20: a float sum
+-- in parallel has no fixed order, so the last digits changed from run to run.
 -- Reads lake tables only. Counts and sums only, so no measuring in
 -- measure_crs. Sums are BIGINT (counts, population) or DOUBLE (values).
 CREATE OR REPLACE TABLE lake.huc12_occupancy AS
@@ -56,8 +58,8 @@ SELECT huc12,
             THEN split_part(occtype, '-', 1)
             ELSE 'OTHER' END AS occ_group,
        count(*)::BIGINT AS n_struct,
-       sum(val_struct)::DOUBLE AS val_struct,
-       sum(val_cont)::DOUBLE AS val_cont,
+       sum(val_struct ORDER BY fd_id)::DOUBLE AS val_struct,
+       sum(val_cont ORDER BY fd_id)::DOUBLE AS val_cont,
        sum(pop2amu65)::BIGINT AS pop2amu65,
        sum(pop2amo65)::BIGINT AS pop2amo65,
        sum(pop2pmu65)::BIGINT AS pop2pmu65,

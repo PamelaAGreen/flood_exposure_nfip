@@ -9,6 +9,7 @@ dependencies:
   - gdal=3.12.4                     # ogr2ogr, gdalinfo
   - geopandas
   - ipykernel
+  - jq                              # 01_ingest_bronze.sh reads API responses
   - libgdal-arrow-parquet=3.12.4    # GDAL's (Geo)Parquet driver
   - maplibre
   - pip
