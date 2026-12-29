@@ -236,6 +236,11 @@ right.
 - Tested in headless Chrome at 1280×650 and at 390×800; not on a real phone or
   in other browsers.
 
+**Location uncertain.** An inland event placed by points is marked when none of
+its points falls in the town/city of its `begin_location`. 33 events are
+marked. Placement stays by point. An episode in the list says so when any event
+placed there is marked.
+
 ## River and tide gauges on the timeline
 
 Under each flood episode in a year's list, the flood category reached at the

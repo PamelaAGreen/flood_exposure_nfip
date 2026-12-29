@@ -38,6 +38,13 @@
 --     EPSG:5070 (measure_crs, configs/_aoi.yaml) on the cartographic
 --     boundaries. PRECISION: the lowest; the whole zone, not a flooded place.
 --
+-- LOCATION UNCERTAIN (location_uncertain, on the rows of an event placed by
+--   points): none of the event's points falls in (or, within 500 m, nearest
+--   to) the town/city begin_location maps to (town name, hand list or GNIS,
+--   the rules of 'name' above). All the points are compared because placement
+--   uses all of them. Transform 69 is a different check, of the begin point
+--   alone. 33 events on 2026-12-29. Placement is unchanged: still by points.
+--
 -- GNIS COORDINATES ARE NEVER AN EVENT'S LOCATION: GNIS only turns a place name
 --   into a town/city. A village on a town line maps to the town its GNIS point
 --   falls in.
@@ -101,12 +108,11 @@ by_points AS (
 ),
 
 -- names
-ev_name AS (   -- the names of county events that have no points
+ev_name AS (   -- the names of county events
   SELECT e.event_id, e.county_fips, x.which, name_key(x.place) AS k
   FROM lake.storm_flood_events e,
        LATERAL (VALUES ('begin', e.begin_location), ('end', e.end_location)) x(which, place)
   WHERE e.cz_type = 'C' AND x.place IS NOT NULL
-    AND NOT EXISTS (SELECT 1 FROM pt WHERE pt.event_id = e.event_id)
 ),
 gnis AS (
   SELECT p.feature_id, name_key(any_value(p.feature_name)) AS k,
@@ -151,7 +157,17 @@ by_name AS (
          min(way) FILTER (which = 'begin') AS begin_match,
          min(way) FILTER (which = 'end') AS end_match
   FROM mapped
+  WHERE event_id NOT IN (SELECT event_id FROM pt)   -- points win
   GROUP BY event_id, unit_id
+),
+
+-- location uncertain: no point of the event is in the named place's town/city
+uncertain AS (
+  SELECT m.event_id
+  FROM mapped m
+  WHERE m.which = 'begin'
+    AND m.event_id IN (SELECT event_id FROM pt_unit)
+    AND NOT EXISTS (SELECT 1 FROM pt_unit p WHERE p.event_id = m.event_id AND p.unit_id = m.unit_id)
 ),
 
 -- zones
@@ -194,10 +210,11 @@ unplaced AS (
   WHERE e.event_id NOT IN (SELECT event_id FROM placed)
 )
 SELECT p.event_id, u.unit_type, u.unit_id, u.unit_name, u.unit_kind, u.county_fips,
-       p.method, p.points, p.begin_match, p.end_match, NULL::VARCHAR AS unplaced_reason
+       p.method, p.points, p.begin_match, p.end_match, NULL::VARCHAR AS unplaced_reason,
+       p.method = 'points' AND p.event_id IN (SELECT event_id FROM uncertain) AS location_uncertain
 FROM placed p
 JOIN u ON u.unit_id = p.unit_id
 UNION ALL
-SELECT event_id, 'aoi', 'AOI', 'Area of interest', 'aoi', NULL, NULL, NULL, NULL, NULL, unplaced_reason
+SELECT event_id, 'aoi', 'AOI', 'Area of interest', 'aoi', NULL, NULL, NULL, NULL, NULL, unplaced_reason, false
 FROM unplaced
 ORDER BY event_id, unit_type, unit_id;

@@ -63,6 +63,7 @@
 --   coastal_placement the same for the coastal events ('zone' where coastal
 --                     events are zone-based, as in Rhode Island)
 --   n_events          events
+--   n_uncertain       of those, events marked location uncertain (transform 67)
 --   claims            matched claims (every filed claim, also those that paid
 --                     nothing); 0 when none
 --   paid              dollars paid on them (building, contents and increased
@@ -104,13 +105,13 @@ matched AS (   -- one episode per claim
 -- what happened where: each event once per unit it counts for
 here AS (
   SELECT x.unit_type, x.unit_id, x.unit_name, ev.episode_id, ev.event_id, ev.event_type, ev.setting,
-         x.method
+         x.method, x.location_uncertain
   FROM lake.storm_event_units x
   JOIN ev ON ev.event_id = x.event_id
   WHERE x.unit_type <> 'aoi'
   UNION ALL
   SELECT 'aoi', 'AOI', 'Area of interest', ev.episode_id, ev.event_id, ev.event_type, ev.setting,
-         x.method
+         x.method, coalesce(x.location_uncertain, false)
   FROM ev
   LEFT JOIN lake.storm_event_units x ON x.event_id = ev.event_id AND x.unit_type <> 'aoi'
 ),
@@ -123,7 +124,8 @@ unit_ep AS (
            FILTER (setting = 'inland') AS inland_rank,
          min(CASE method WHEN 'points' THEN 1 WHEN 'name' THEN 2 WHEN 'zone' THEN 3 END)
            FILTER (setting = 'coastal') AS coastal_rank,
-         count(DISTINCT event_id) AS n_events
+         count(DISTINCT event_id) AS n_events,
+         count(DISTINCT event_id) FILTER (location_uncertain) AS n_uncertain
   FROM here
   GROUP BY unit_type, unit_id, unit_name, episode_id
 ),
@@ -152,7 +154,8 @@ no_event AS (   -- claims in a town/city, no event placed there
   SELECT c.unit_type, c.unit_id, r.unit_name, c.episode_id, k.setting, k.event_types,
          CASE WHEN k.inland_events > 0 THEN 4 END AS inland_rank,
          CASE WHEN k.coastal_events > 0 THEN 4 END AS coastal_rank,
-         0 AS n_events
+         0 AS n_events,
+         0 AS n_uncertain
   FROM unit_claims c
   JOIN lake.reporting_units r ON r.unit_type = c.unit_type AND r.unit_id = c.unit_id
   JOIN episode_kind k ON k.episode_id = c.episode_id
@@ -172,6 +175,7 @@ SELECT u.unit_type, u.unit_id, u.unit_name, u.episode_id,
        ['points', 'name', 'zone', 'none'][u.inland_rank] AS inland_placement,
        ['points', 'name', 'zone', 'none'][u.coastal_rank] AS coastal_placement,
        u.n_events,
+       u.n_uncertain,
        coalesce(c.claims, 0) AS claims,
        coalesce(c.paid, 0) AS paid
 FROM unit_rows u

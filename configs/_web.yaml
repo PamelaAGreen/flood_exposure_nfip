@@ -336,6 +336,8 @@ layers:
       - event_types
       - inland_placement
       - coastal_placement
+      - n_events
+      - n_uncertain
       - {name: claims, round: 1}
       - {name: paid, round: 0}
     output:

@@ -192,8 +192,14 @@
       const count = e.claims < 0.5 ? T.underOneClaim : F.n(Math.round(e.claims), 'claim', 'claims');
       return count + ', ' + F.usd(e.paid);
     }
+    // Events whose named place and location point are in different towns
+    function uncertainText(e) {
+      if (!(e.n_uncertain > 0)) return '';
+      return e.n_uncertain >= e.n_events ? T.uncertain
+        : T.uncertainSome.replace('{n}', e.n_uncertain).replace('{total}', e.n_events);
+    }
     // One episode as text: [date and type, placement and claims]
-    const episodeLines = (e) => [dates(e) + ' · ' + e.event_types.join(', '), placementText(e) + ' · ' + claimsText(e)];
+    const episodeLines = (e) => [dates(e) + ' · ' + e.event_types.join(', '), [placementText(e), uncertainText(e), claimsText(e)].filter(Boolean).join(' · ')];
 
     // What the tooltip says about a year's episodes: { note } or { list, more }
     function yearEpisodes(year) {
