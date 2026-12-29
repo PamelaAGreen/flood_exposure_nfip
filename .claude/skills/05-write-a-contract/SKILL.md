@@ -3,8 +3,7 @@ name: 05-write-a-contract
 description: Write a data contract for one silver table as a plain YAML file - schema, CRS, geometry validity, extent bounds, freshness, row floor, and violation policy. Use when the user says "write a contract," "contract the census tracts," or "add promises to [table]." Interviews the user for the judgment calls; never invents a promise. One table per task.
 ---
 
-Source: Matt Forrest, SpatialLab pipelines roadmap (https://forrest.nyc/go/spatial-lab/).
-Adapted by Pamela Green to run for any area of interest (Rhode Island is the worked example).
+Source: Pamela Green, updated from Matt Forrest, SpatialLab pipelines roadmap skills (https://forrest.nyc/go/spatial-lab/), adapted to run for US states and county AOIs; Rhode Island is the worked example.
 
 # Write a Contract
 

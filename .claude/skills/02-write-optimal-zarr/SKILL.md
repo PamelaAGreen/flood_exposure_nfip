@@ -3,8 +3,7 @@ name: 02-write-optimal-zarr
 description: Convert a NetCDF (or open dataset) into an optimal Zarr v3 store - chunks shaped to the access pattern, zstd, sharding, consolidated metadata - using a fixed snippet, then verify chunks and sanity. Use when the user says "convert to zarr," "optimize this NetCDF," or "write optimal zarr." One dataset per task.
 ---
 
-Source: Matt Forrest, SpatialLab pipelines roadmap (https://forrest.nyc/go/spatial-lab/).
-Adapted by Pamela Green to run for any area of interest (Rhode Island is the worked example).
+Source: Pamela Green, updated from Matt Forrest, SpatialLab pipelines roadmap skills (https://forrest.nyc/go/spatial-lab/), adapted to run for US states and county AOIs; Rhode Island is the worked example.
 
 # Write Optimal Zarr
 

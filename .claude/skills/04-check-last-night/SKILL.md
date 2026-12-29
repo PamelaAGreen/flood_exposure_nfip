@@ -3,8 +3,7 @@ name: 04-check-last-night
 description: The morning habit - check whether last night's run succeeded, whatever scheduler ran it. Use when the user says "did the pipeline run," "check last night," "morning check," or first thing in any session while a schedule is live. Read-only; reports and stops.
 ---
 
-Source: Matt Forrest, SpatialLab pipelines roadmap (https://forrest.nyc/go/spatial-lab/).
-Adapted by Pamela Green to run for any area of interest (Rhode Island is the worked example).
+Source: Pamela Green, updated from Matt Forrest, SpatialLab pipelines roadmap skills (https://forrest.nyc/go/spatial-lab/), adapted to run for US states and county AOIs; Rhode Island is the worked example.
 
 # Check Last Night
 

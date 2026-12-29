@@ -3,8 +3,7 @@ name: 01-run-a-pipeline
 description: Turn a config in configs/ into a working command and run it. Use when the user says "run [pipeline]," "ingest [source]," "land the data," or "run all pipelines." Reads the YAML, builds the command from the templates below, shows it, waits for approval, runs it, reports the row count.
 ---
 
-Source: Matt Forrest, SpatialLab pipelines roadmap (https://forrest.nyc/go/spatial-lab/).
-Adapted by Pamela Green to run for any area of interest (Rhode Island is the worked example).
+Source: Pamela Green, updated from Matt Forrest, SpatialLab pipelines roadmap skills (https://forrest.nyc/go/spatial-lab/), adapted to run for US states and county AOIs; Rhode Island is the worked example.
 
 # Run a Pipeline
 

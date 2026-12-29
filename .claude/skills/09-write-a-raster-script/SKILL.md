@@ -3,8 +3,7 @@ name: 09-write-a-raster-script
 description: Write the Python script that a raster/STAC pipeline config points to. Use when a config has tool: python and its source.script doesn't exist yet, or the user says "write the script for this raster config" or "build the raster ingest." Writes exactly one script driven entirely by its config. The most carefully fenced skill in this repo: every parameter comes from YAML, nothing is invented.
 ---
 
-Source: Matt Forrest, SpatialLab pipelines roadmap (https://forrest.nyc/go/spatial-lab/).
-Adapted by Pamela Green to run for any area of interest (Rhode Island is the worked example).
+Source: Pamela Green, updated from Matt Forrest, SpatialLab pipelines roadmap skills (https://forrest.nyc/go/spatial-lab/), adapted to run for US states and county AOIs; Rhode Island is the worked example.
 
 # Write a Raster Script
 
