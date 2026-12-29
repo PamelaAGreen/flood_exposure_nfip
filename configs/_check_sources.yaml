@@ -18,12 +18,15 @@ tolerance:
   # published to 0.01 ft.
   threshold_ft: 0.02
   # NWS historic crest against the gauge's readings for the same date, feet.
-  # The same margin transform 72 uses to reject a crest.
   crest_ft: 0.5
 
 crest:
-  # a crest with a time is compared with readings this many hours either side
+  # The two figures of transform 72's rule for a contradicted crest (change
+  # them together): a timed crest is compared with the readings this many hours
+  # either side, and excluded when all of them are more than this far below it
   timed_window_hours: 1
-  # a crest with a date only is compared with that local day's readings, and
-  # only if they cover at least this many of its hours
+  contradicted_ft: 0.5
+  # a crest with a date only is compared with the readings of that local day
+  # and of the day before; a day counts only if they cover at least this many
+  # of its hours
   date_only_min_hours: 23

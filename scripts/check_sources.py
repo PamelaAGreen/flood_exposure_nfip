@@ -9,7 +9,9 @@ attached READ_ONLY and nothing is written.
   threshold   NWS flood stages of each tide gauge against NOAA's thresholds
               for the same point (as converted to MLLW by transform 71)
   crest       NWS historic crests against the gauge's own readings (USGS or
-              NOAA) for the same date, where there are readings
+              NOAA), where there are readings: within an hour of a timed
+              crest; for a date-only crest that day or the day before, and
+              either may agree
 
 URL, variable and tolerances: configs/_check_sources.yaml. No figure is typed
 here.
@@ -17,8 +19,14 @@ here.
 Usage (run from the repo root, with mgis active):
     python3 scripts/check_sources.py
 
-Each row is PASS, DIFF (further apart than the tolerance: look at it, neither
-source is taken as right) or NOT RUN. Exits 1 unless every row is PASS.
+Each row is one of
+  PASS      within the tolerance
+  FAIL      population or threshold further apart than the tolerance
+  WARN      a crest further apart than the tolerance: look at it, neither
+            source is taken as right
+  excluded  a crest transform 72 leaves out: its own readings contradict it
+  NOT RUN   nothing to compare with
+Exits 1 only when a row is FAIL (or the Census API gives no usable reply).
 """
 import json
 import os
@@ -95,7 +103,7 @@ def check_population(cfg, aoi, tolerance):
     for item, ours, theirs in pairs:
         pct = 100.0 * (ours - theirs) / theirs
         row("population", f"{item}: NSI, Census", ours, theirs, f"{pct:+.1f}%", label,
-            "PASS" if abs(pct) <= tolerance else "DIFF")
+            "PASS" if abs(pct) <= tolerance else "FAIL")
 
 
 def check_thresholds(tolerance):
@@ -119,12 +127,13 @@ def check_thresholds(tolerance):
             row("threshold", f"{name} ({lid}) {level}: NOAA, NWS",
                 "-" if noaa is None else float(noaa), "-" if nws is None else nws,
                 "-" if diff is None else diff, f"{tolerance} ft",
-                "PASS" if diff is not None and abs(diff) <= tolerance + 1e-9 else "DIFF")
+                "PASS" if diff is not None and abs(diff) <= tolerance + 1e-9 else "FAIL")
 
 
 def check_crests(rules, tolerance):
-    hours, min_hours = int(rules["timed_window_hours"]), int(rules["date_only_min_hours"])
-    # readings and local time as in transform 72
+    window, min_hours = int(rules["timed_window_hours"]), int(rules["date_only_min_hours"])
+    contradicted = float(rules["contradicted_ft"])
+    # readings, crests and local time as in transform 72
     found = lake_rows(f"""
     WITH tz AS (
       SELECT to_hours(mode(TRY_CAST(regexp_extract(d.CZ_TIMEZONE, '[+-]\\d+$') AS INTEGER))) AS utc_offset
@@ -147,34 +156,62 @@ def check_crests(rules, tolerance):
       JOIN lake.silver_nws_gauges p ON p.lid = g.nws_lid,
            unnest(from_json(p.flood::JSON->'crests'->'historic', '["JSON"]')) c(crest)
       WHERE (c.crest->>'olddatum')::BOOLEAN IS NOT TRUE AND (c.crest->>'stage')::DOUBLE <> -9999),
-    timed AS (
-      SELECT c.gauge_id, c.name, c.crest_at, c.date_only, c.ft, max(r.ft) AS read_ft
+    daily AS (
+      SELECT r.gauge_id, (r.utc + tz.utc_offset)::DATE AS day, max(r.ft) AS ft,
+             count(DISTINCT date_trunc('hour', r.utc)) AS hours
+      FROM reading r, tz GROUP BY ALL),
+    near AS (
+      SELECT c.gauge_id, c.crest_at, c.ft, max(r.ft) AS read_ft
       FROM crest c JOIN reading r ON r.gauge_id = c.gauge_id
-        AND r.utc BETWEEN c.crest_at - INTERVAL {hours} HOUR AND c.crest_at + INTERVAL {hours} HOUR
-      WHERE NOT c.date_only GROUP BY ALL),
-    dated AS (
-      SELECT c.gauge_id, c.name, c.crest_at, c.date_only, c.ft, max(r.ft) AS read_ft
-      FROM crest c CROSS JOIN tz JOIN reading r ON r.gauge_id = c.gauge_id
-        AND (r.utc + tz.utc_offset)::DATE = c.crest_at::DATE
-      WHERE c.date_only GROUP BY ALL
-      HAVING count(DISTINCT date_trunc('hour', r.utc)) >= {min_hours})
-    SELECT x.gauge_id, x.name, strftime(x.crest_at, '%Y-%m-%d') AS day, x.date_only, x.ft, x.read_ft,
-           (SELECT max(r.ft) FROM reading r, tz WHERE x.date_only AND r.gauge_id = x.gauge_id
-              AND (r.utc + tz.utc_offset)::DATE = x.crest_at::DATE - 1) AS before_ft
-    FROM (SELECT * FROM timed UNION ALL SELECT * FROM dated) x ORDER BY x.name, x.crest_at, x.ft""")
+        AND r.utc BETWEEN c.crest_at - INTERVAL {window} HOUR AND c.crest_at + INTERVAL {window} HOUR
+      WHERE NOT c.date_only GROUP BY ALL)
+    SELECT c.name, strftime(c.crest_at, '%Y-%m-%d'), c.date_only, c.ft, n.read_ft,
+           CASE WHEN d.hours >= {min_hours} THEN d.ft END,
+           CASE WHEN b.hours >= {min_hours} THEN b.ft END
+    FROM crest c
+    LEFT JOIN near n ON n.gauge_id = c.gauge_id AND n.crest_at = c.crest_at AND n.ft = c.ft
+    LEFT JOIN daily d ON c.date_only AND d.gauge_id = c.gauge_id AND d.day = c.crest_at::DATE
+    LEFT JOIN daily b ON c.date_only AND b.gauge_id = c.gauge_id AND b.day = c.crest_at::DATE - 1
+    ORDER BY c.name, c.crest_at, c.ft""")
+
+    gauges = {}             # name: {"diffs": [...], "warn": [...], "excluded": [...]}
+    day_before = 0
+    for name, day, date_only, crest, near, on_day, before in found:
+        if date_only:
+            days = [ft for ft in (on_day, before) if ft is not None]
+            agrees = [ft for ft in days if abs(ft - crest) <= tolerance]
+            # with the day itself not covered, the day before can only confirm
+            if on_day is None and not agrees:
+                continue
+            reading = on_day if on_day in agrees else min(days, key=lambda ft: abs(ft - crest))
+            day_before += bool(agrees) and on_day not in agrees
+        elif near is None:
+            continue
+        else:
+            reading = near
+        gauge = gauges.setdefault(name, {"diffs": [], "warn": [], "excluded": []})
+        item = (f"  {day}{' (date only)' if date_only else ''}: readings, crest",
+                reading, crest, reading - crest)
+        if not date_only and reading < crest - contradicted:
+            gauge["excluded"].append(item)
+            continue
+        gauge["diffs"].append(abs(reading - crest))
+        if abs(reading - crest) > tolerance:
+            gauge["warn"].append(item)
+
     label = f"{tolerance} ft"
-    if not found:
+    if not gauges:
         row("crest", "no crest has readings for its date", "-", "-", "-", label, "NOT RUN")
-    for gauge in sorted({(r[1], r[0]) for r in found}):
-        mine = [r for r in found if (r[1], r[0]) == gauge]
-        apart = [r for r in mine if abs(r[5] - r[4]) > tolerance]
-        row("crest", f"{gauge[0]}: {len(mine)} compared, {len(apart)} apart",
-            "-", "-", max(abs(float(r[5] - r[4])) for r in mine), label, "DIFF" if apart else "PASS")
-        for _, _, day, date_only, crest, reading, before in apart:
-            # a date-only crest that is the day before's high points to its date, not its height
-            note = f" (date only; day before {before:.2f})" if date_only and before is not None else ""
-            row("crest", f"  {day}{note}: readings, crest",
-                float(reading), float(crest), float(reading - crest), label, "DIFF")
+    for name, gauge in gauges.items():
+        if gauge["diffs"]:
+            row("crest", f"{name}: {len(gauge['diffs'])} compared, {len(gauge['warn'])} apart",
+                "-", "-", max(gauge["diffs"]), label, "WARN" if gauge["warn"] else "PASS")
+        else:
+            row("crest", f"{name}: none left to compare", "-", "-", "-", label, "NOT RUN")
+        for result, items in (("WARN", gauge["warn"]), ("excluded", gauge["excluded"])):
+            for item in items:
+                row("crest", *item, label, result)
+    print(f"date-only crests that agree with the day before and not their own day: {day_before}")
 
 
 def main():
@@ -185,9 +222,9 @@ def main():
     check_population(cfg["census"], aoi, tolerance["population_pct"])
     check_thresholds(tolerance["threshold_ft"])
     check_crests(cfg["crest"], tolerance["crest_ft"])
-    counts = {r: results.count(r) for r in ("PASS", "DIFF", "NOT RUN")}
+    counts = {r: results.count(r) for r in ("PASS", "FAIL", "WARN", "excluded", "NOT RUN")}
     print(f"\nrows={len(results)}  " + "  ".join(f"{k}={v}" for k, v in counts.items()))
-    raise SystemExit(0 if counts["PASS"] == len(results) else 1)
+    raise SystemExit(1 if counts["FAIL"] else 0)
 
 
 if __name__ == "__main__":
