@@ -62,6 +62,14 @@ if [[ -z "${USGS_API_KEY:-}" && -f .env ]]; then
   USGS_API_KEY="${USGS_API_KEY%\'}"; USGS_API_KEY="${USGS_API_KEY#\'}"
 fi
 
+# The day <n> days before <YYYY-MM-DD>. Date arithmetic differs: GNU date
+# (Linux) takes -d, BSD date (macOS) takes -v
+days_before() {
+  if date --version > /dev/null 2>&1; then date -d "$1 $2 days ago" +%F
+  else date -j -v-"$2"d -f %F "$1" +%F
+  fi
+}
+
 # Every download: fail on HTTP errors, follow redirects, retry once on
 # any error (connection resets too), no progress meter but errors shown.
 # CURL_MAX_TIME, when set (ingest.sh sets it for the nightly run), caps the
@@ -200,7 +208,7 @@ claim_temp() {
   for f in "$@"; do
     if [[ -e "$f" ]]; then
       echo "Leftover from a failed run: $f"
-      move_to_failed "$(stat -f %Sm -t %Y%m%d_%H%M%S "$f")" "$f"
+      move_to_failed "$(date -r "$f" +%Y%m%d_%H%M%S)" "$f"
     fi
     TRACKED+=("$f")
   done
@@ -470,13 +478,13 @@ land_usgs_daily() {
     oldest=$(duckdb -noheader -list -c "SELECT min(time) FROM read_parquet('${out}');")
     [[ "$oldest" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || die "Could not read the oldest day in $out (got '$oldest')"
     if [[ "$start" < "$oldest" ]]; then
-      last=$(date -j -v-1d -f %F "$oldest" +%F)
+      last=$(days_before "$oldest" 1)
       echo "Backfilling ${start} to ${last} (config start is earlier than the oldest bronze day, ${oldest})"
       while IFS= read -r line; do ranges+=("$line"); done < <(year_ranges "$start" "$last")
     else
       oldest=""   # nothing to backfill
     fi
-    s=$(date -v-"${window}"d +%F)
+    s=$(days_before "$today" "$window")
     echo "Refreshing the last ${window} days (${s} to ${today})"
     ranges+=("window|${s}|${today}")
   else

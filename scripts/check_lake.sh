@@ -11,8 +11,7 @@
 #   scripts/check_lake.sh
 #
 # Prints one row per check and exits 1 if any fails. No number here is
-# specific to an area: each total is compared with another table. Flood
-# episodes (transform 68) are not reconciled here.
+# specific to an area: each total is compared with another table.
 #
 #   got / expected   grain: rows / distinct keys
 #                    total: the two totals
@@ -241,6 +240,35 @@ for pair in "claims|claims|unit_nfip_claims" "paid|paid_total|unit_nfip_claims" 
   equal "timeline AOI rows = all of $source: $column" \
     "SELECT sum($column) FROM lake.unit_timeline WHERE unit_id = 'AOI'" \
     "SELECT sum($source_column) FROM lake.$source"
+done
+
+# ---- Flood episodes ----
+# For each episode: town/city rows + its claims not placed in a town/city =
+# the area row. A claim's episode is found as in transform 68 (the nearest
+# episode with the loss date from 1 day before to 2 days after); change the
+# two together. Not placed = no block group, or a tract not in the weights.
+for pair in "claims|claims|1" "paid|paid|paid"; do
+  IFS='|' read -r column label unplaced_value <<< "$pair"
+  none "episodes where towns + not placed differ from the area: $label" \
+    "WITH ep AS (SELECT coalesce(episode_id, -event_id) AS episode_id, min(begin_date) AS start_date,
+                  max(end_date) AS end_date, count(*) AS n_events
+                FROM lake.storm_flood_events GROUP BY 1),
+          claim AS (SELECT id, dateOfLoss::DATE AS loss_date, left(censusGeoid, 11) AS tract_geoid, $PAID AS paid
+                    FROM $AOI_CLAIMS),
+          unplaced AS (SELECT c.id, c.paid,
+                  arg_min(ep.episode_id, (greatest(ep.start_date - c.loss_date, c.loss_date - ep.end_date, 0),
+                                          -ep.n_events, ep.start_date, ep.episode_id)) AS episode_id
+                FROM claim c JOIN ep ON c.loss_date BETWEEN ep.start_date - 1 AND ep.end_date + 2
+                WHERE NOT EXISTS (SELECT 1 FROM lake.tract_unit_weights w WHERE w.tract_geoid = c.tract_geoid)
+                GROUP BY c.id, c.paid),
+          parts AS (SELECT episode_id, sum($column ORDER BY unit_type, unit_id) AS v
+                    FROM lake.unit_episodes WHERE unit_type <> 'aoi' GROUP BY 1
+                    UNION ALL
+                    SELECT episode_id, sum($unplaced_value ORDER BY id) FROM unplaced GROUP BY 1),
+          towns AS (SELECT episode_id, sum(v) AS v FROM parts GROUP BY 1),
+          area AS (SELECT episode_id, $column AS v FROM lake.unit_episodes WHERE unit_type = 'aoi')
+     SELECT episode_id FROM area FULL JOIN towns USING (episode_id)
+     WHERE abs(coalesce(area.v, 0) - coalesce(towns.v, 0)) >= 0.01"
 done
 
 echo
