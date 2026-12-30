@@ -154,6 +154,8 @@ const CONFIG = {
     maxZoom: 18,
     fitToSource: 'towns',       // first view: this source's extent (from its PMTiles header)
     fitPadding: 24,
+    homeSource: 'aoi_outline',  // the home button: this source's extent, the whole area
+    homeLabel: 'Show the whole area',
   },
 
   // PMTiles files under web/data/ and the layer name inside each.
@@ -635,6 +637,7 @@ const CONFIG = {
           '**Flood band:** select 100-year, 500-year or Additional risk under Selection (defined below).',
           '**Measure:** select a measure from the drop-down list, such as the percentage of buildings in the flood band, or claims paid per building.',
           '**Legend:** the map legend shows the measure’s units and classes. Hatched towns/cities have too few buildings or policies for the measure to be meaningful; their counts remain in the town/city details. Town/city shading fades out with zoom so buildings are visible underneath.',
+          '**Home button:** the house under the zoom buttons returns the map to the whole area.',
           '**Ranked list:** towns and cities ranked by the selected measure, from highest to lowest. Selecting a name from the list, or a town/city on the map, zooms to it and opens its details.',
           '**Town/city details:** a table with Exposure, Insurance and Claims tabs for the selected town/city.',
           '**Timeline:** an interactive graph under the map, for the state or the selected town/city. Pointing at a year lists its flood events; clicking pins the pop-out.',

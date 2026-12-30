@@ -282,6 +282,30 @@
     return String(found[0].name).split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
   }
 
+  // The button under the zoom buttons: back to the whole area, north up. The
+  // extent is the area outline's own, from its PMTiles header.
+  function homeControl(header) {
+    const bounds = [[header.minLon, header.minLat], [header.maxLon, header.maxLat]];
+    let box = null;
+    return {
+      onAdd: (m) => {
+        box = el('div', 'maplibregl-ctrl maplibregl-ctrl-group');
+        const btn = el('button', 'home-button');
+        btn.type = 'button';
+        btn.title = C.map.homeLabel;
+        btn.setAttribute('aria-label', C.map.homeLabel);
+        btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
+          '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" ' +
+          'd="M3 11 12 3.5 21 11M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg>';
+        btn.addEventListener('click', () => m.fitBounds(bounds,
+          { padding: C.map.fitPadding, bearing: 0, pitch: 0, duration: 400 }));
+        box.appendChild(btn);
+        return box;
+      },
+      onRemove: () => box.remove(),
+    };
+  }
+
   // ------------------------------------------------------------- timeline
   // Under the map on a wide screen. On a phone: under Selection, or, while a
   // unit is selected, at the bottom of its details sheet.
@@ -1400,6 +1424,7 @@
       .replace(/\{popup_scale\}/g, scaleAt(C.overlays.find((o) => o.id === 'structures').popupFrom, lat))
       .replace(/\{outlines_scale\}/g, scaleAt(zoomOf('buildings'), lat))));
 
+    const homeHeader = await files[C.map.homeSource].getHeader();
     const basemapStyle = await buildBasemapStyle();
 
     map = new maplibregl.Map({
@@ -1416,6 +1441,7 @@
     collapseAttribution();
     addShortCredit();
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+    map.addControl(homeControl(homeHeader), 'top-right');
     map.addControl(new maplibregl.ScaleControl({ unit: 'imperial' }), 'bottom-left');
 
     // The panel can change the map's size (phone layout, collapsing the panel)

@@ -594,3 +594,11 @@ button.tl-gauges:hover { text-decoration: underline; }
   .tp-back { display: none; }
   .tp-bar { justify-content: flex-end; }
 }
+
+/* The home button: its icon centred, in the same size as the zoom buttons */
+.maplibregl-ctrl-group button.home-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #333;
+}
