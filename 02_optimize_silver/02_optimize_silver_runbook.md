@@ -131,7 +131,7 @@ Commit and push the changes from this step:
 ## Without the agent
 
 `scripts/02_optimize_silver.sh` writes the same silver files as the skill.
-Run from the repo root with `mgis` active:
+Run from the repo root with the project environment active:
 
 ```bash
 scripts/02_optimize_silver.sh fema_nfhl cold_test        # write to a test folder

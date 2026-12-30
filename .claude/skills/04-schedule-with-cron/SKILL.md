@@ -18,8 +18,9 @@ crontab. The orchestrator never becomes the work.
    configs → optimize changed silver files → refresh the lake tables).
    The commands come from the existing skills and configs — reuse them
    verbatim, never rewrite them.
-2. This repo already has `run_nightly.sh`: show it and have the user set
-   `ENV_PREFIX` at its top to their `mgis` folder. Write it from the
+2. This repo already has `run_nightly.sh`: show it. It needs no
+   editing: `cron-install` (step 4) saves the tool paths of the active
+   project environment in `.nightly_env`. Write it from the
    template below only if it is missing; wait for approval, `chmod +x`.
 3. Show the crontab line with the schedule math written out (cron is
    local time on your machine — say what 2 AM means here, and note

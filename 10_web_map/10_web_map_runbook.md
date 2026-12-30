@@ -26,7 +26,7 @@ at the end.
 
 - Steps 01 to 08 work: a cataloged lake, `transform.sh`, and the gold tables
   `lake.structures_master`, `lake.huc12_summary` and `lake.huc12_occupancy`.
-- The `mgis` environment active, with DuckDB and tippecanoe 2.79.0 in it.
+- The project environment active, with DuckDB and tippecanoe 2.79.0 in it.
 - A browser, for looking at the map. The agent tested in headless Chrome only.
 - A GitHub repository, with Pages set to "GitHub Actions" as its source
   (Settings, Pages). That is a setting, not a prompt.
@@ -68,7 +68,7 @@ change any files.
 ```
 
 **Should happen:** read-only and nothing created or installed. Tippecanoe is
-installed in the `mgis` environment, not on the system PATH. Rows and geometry:
+installed in the project environment, not on the system PATH. Rows and geometry:
 `huc12_summary` 76 (MULTIPOLYGON), `huc12_occupancy` 387 (no geometry; about
 77.6 KB as JSON), `structures_master` with `in_aoi` and not `is_phantom` 360,531
 (POINT), the FEMA polygons for the 100-year and 0.2% bands 7,187 (MULTIPOLYGON,
@@ -89,7 +89,7 @@ style as the existing GeoParquet card there. Read that card first.
 
 It records the tippecanoe settings for each kind of web layer, with
 one line of why for each setting. Check every flag against the
-installed tippecanoe version (mamba run -n mgis tippecanoe --version
+installed tippecanoe version (tippecanoe --version, in the project environment
 and --help); don't use a flag this version doesn't have.
 
 Starting points; adjust them only if the version or the data needs
@@ -194,7 +194,7 @@ What it does, for one layer by name, or all:
    export it from the lake read-only with DuckDB: FlatGeobuf for
    tiled layers, JSON for huc12_occupancy. Intermediate files go in
    data/_tmp/, never in web/.
-3. For tiled layers, run tippecanoe (from mgis) with the settings from
+3. For tiled layers, run tippecanoe (from the project environment) with the settings from
    cards/10-card-pmtiles.md for that layer's section. The card
    documents them; the script holds them, as with the GeoParquet card.
 4. Write to a temp file, then move it into web/data/. A failed build
@@ -204,7 +204,7 @@ What it does, for one layer by name, or all:
    target, and say plainly if either fails.
 
 Usage: scripts/10_export_web.sh list | <layer> | all. Run from the
-repo root with mgis active.
+repo root with the project environment active.
 
 Test it on huc12 only (the smallest layer), show me the report, and
 don't run the other layers yet. Then commit and push the script with
@@ -260,7 +260,7 @@ What it covers:
   map should show it.
 - Steps: read configs/_web.yaml and cards/10-card-pmtiles.md; restate
   in 3 bullets which layer(s), source table and output file; wait for
-  approval; run scripts/10_export_web.sh <layer> (or all) with mgis
+  approval; run scripts/10_export_web.sh <layer> (or all) with the project
   active; report the script's verify lines (rows, features at max
   zoom, size against target) and stop. If a check fails, say so
   plainly and don't explain it away.
@@ -1825,7 +1825,7 @@ commits from the card on were made and pushed from Claude Code.
 
 ## Without the agent
 
-From the repo root, with `mgis` active:
+From the repo root, with the project environment active:
 
 ```bash
 scripts/10_export_web.sh list           # the layer names

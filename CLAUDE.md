@@ -3,7 +3,9 @@
 @rules/02-web.md
 ## Environment
 - When YOU execute a shell command (ogr2ogr, duckdb, python), run it as:
-  mamba run -n mgis <command>
+  mamba run -n <environment> <command>
+  The environment is the one named in environment.yml, unless
+  CLAUDE.local.md names another for this machine.
 - Never add this prefix to code or commands written into files
   (scripts, YAML, notebooks, docs).
 ## Measurements

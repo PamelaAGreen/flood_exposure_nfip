@@ -1,5 +1,5 @@
-# The mgis environment. Create it with: mamba env create -f environment.yml
-name: mgis
+# The project environment. Create it with: mamba env create -f environment.yml
+name: flood-nfip
 channels:
   - conda-forge
 dependencies:
@@ -15,6 +15,8 @@ dependencies:
   - pip
   - pyarrow
   - python=3.14
+  - pyyaml                          # the Python scripts that read configs
   - tippecanoe
+  - websockets                      # scripts/check_map.py
   - pip:
       - prefect                     # nightly_flow.py (step 04)

@@ -16,7 +16,7 @@ attached READ_ONLY and nothing is written.
 URL, variable and tolerances: configs/_check_sources.yaml. No figure is typed
 here.
 
-Usage (run from the repo root, with mgis active):
+Usage (run from the repo root, with the project environment active):
     python3 scripts/check_sources.py
 
 Each row is one of

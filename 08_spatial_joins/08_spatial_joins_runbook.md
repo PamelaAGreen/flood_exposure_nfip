@@ -18,7 +18,7 @@ wait for my word. Every change to a table the nightly reads goes to a
   step 07.
 - Steps 01 to 07 work: a cataloged lake, `transform.sh`, and
   `lake.structures_master`.
-- The `mgis` environment active.
+- The project environment active.
 
 ---
 
@@ -223,7 +223,7 @@ Benchmark the structures × HUC12 point-in-polygon join (500,844
 structure points, ST_Within 76 HUC12 polygons, LEFT JOIN) in DuckDB
 and SedonaDB on the same inputs. Export the inputs from the lake to
 data/export/ first, so both engines read the same files. SedonaDB is
-already installed in mgis; check the version only, don't install
+already installed in the project environment; check the version only, don't install
 anything. Run each engine 3 times, report the median time, and confirm
 both give the same row count and the same huc12 for every fd_id. Note
 the laptop context (rows, seconds). Don't change any transform.
@@ -241,7 +241,7 @@ and 0.427 s (median **0.43 s**). Both return 500,844 rows with 0 `fd_id` whose
 winner.
 
 **Adaptation:** the agent timed DuckDB with the 1.5.6 CLI, because the Python
-`duckdb` module in `mgis` is 1.5.3 and the extension install would need the
+`duckdb` module in the project environment is 1.5.3 and the extension install would need the
 network. Its first timing ran SedonaDB three times in one process: 0.727, then
 0.050 and 0.045 s. The agent did not report those as join times, since the
 repeats looked cached while DuckDB's were flat, and reran both engines in fresh
@@ -555,7 +555,7 @@ Each commit was pushed from Claude Code.
 
 ## Without the agent
 
-From the repo root, with `mgis` active:
+From the repo root, with the project environment active:
 
 ```bash
 ./transform.sh           # run every transform; skip those whose inputs are unchanged

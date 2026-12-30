@@ -29,7 +29,7 @@ example: `towns` is 39 rows, `unit_not_assigned` 5, `flood_zones` 7,187,
 2. Restate in 3 bullets: which layer(s), the source lake table and filter,
    and the output file under `web/data/` (and whether it is PMTiles or
    JSON). Wait for approval.
-3. Show the command, wait, run it with the mgis environment active.
+3. Show the command, wait, run it with the project environment active.
 4. Report the script's verify lines and stop (see the verify block).
 
 ## The command

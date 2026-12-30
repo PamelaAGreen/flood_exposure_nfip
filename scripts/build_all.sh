@@ -5,7 +5,7 @@
 # file, including the ones the nightly run leaves to be landed by hand.
 # It runs the step scripts in dependency order; it holds no pipeline logic.
 #
-# Usage (run from the repo root, with mgis active and .env filled in):
+# Usage (run from the repo root, with the project environment active and .env filled in):
 #
 # The options can be combined.
 #
@@ -71,7 +71,7 @@ has_silver() { [[ " $NO_SILVER " != *" $1 "* ]]; }
 # ---- Before anything is downloaded ----
 step "checks before starting"
 for tool in duckdb ogr2ogr gdal_translate gdalinfo curl jq unzip shasum python3 tippecanoe tippecanoe-decode tile-join; do
-  command -v "$tool" > /dev/null || die "$tool is not on PATH (is mgis active?)"
+  command -v "$tool" > /dev/null || die "$tool is not on PATH (is the project environment active?)"
 done
 for cfg in configs/[0-9]*.yaml; do
   name=$(awk '$1 == "name:" { print $2; exit }' "$cfg")

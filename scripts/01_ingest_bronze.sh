@@ -7,7 +7,7 @@
 # config and 01_ingest_bronze/01_ingest_bronze_runbook.md).
 #
 # Usage (run from the repo root, with duckdb, ogr2ogr, gdal_translate,
-# gdalinfo, curl, jq, unzip and python (the mgis one) on your PATH):
+# gdalinfo, curl, jq, unzip and python (the project environment's) on your PATH):
 #
 #   scripts/01_ingest_bronze.sh list
 #       Show every layer, its config and how it is landed.

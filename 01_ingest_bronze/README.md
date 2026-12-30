@@ -34,7 +34,7 @@ codes live there too: configs that filter by county use the tokens
 Used by this step (elsewhere in the repo):
 
 - `CLAUDE.md` → `rules/01-rules.md`: the agent rules, plus the
-  environment rule (run commands with `mamba run -n mgis`)
+  environment rule (run commands with `mamba run -n <environment>`)
 - `.claude/skills/01-add-a-pipeline/` and `01-run-a-pipeline/`
 - `configs/`: `_template.yaml`, `_aoi.yaml`, and one config per source
 - `scripts/01_ingest_bronze.sh`: lands every layer without the agent
@@ -65,7 +65,7 @@ from `_aoi.yaml`. For every layer it:
 
 ## Tools
 
-Three binaries, all in the `mgis` mamba environment: `ogr2ogr` / GDAL
+Three binaries, all in the project environment (named in environment.yml): `ogr2ogr` / GDAL
 (vector and raster), `duckdb` (the CLI, installed as `duckdb-cli`; the
 `duckdb` package alone is only the Python bindings), and `curl` for
 large downloads.

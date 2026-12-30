@@ -13,15 +13,15 @@ approving it.
 
 - `CLAUDE.md` at the repo root imports the rules (`@rules/01-rules.md`)
   and adds the environment rule: commands Claude runs use
-  `mamba run -n mgis`, and that prefix is never written into files.
+  `mamba run -n <environment>`, and that prefix is never written into files.
 - Skills at `.claude/skills/01-add-a-pipeline/SKILL.md` and
   `.claude/skills/01-run-a-pipeline/SKILL.md`.
 - Configs in `configs/`, including `_template.yaml` and `_aoi.yaml`.
 - `.gitignore` lists `.venv/`, `data/`, `.DS_Store` and `.env`.
 - For the USGS layers (09, 10, 11): copy `.env.example` to `.env` and add
   a free USGS API key after `USGS_API_KEY=`.
-- `duckdb-cli` installed in `mgis`
-  (`mamba install -n mgis -c conda-forge duckdb-cli`).
+- `duckdb-cli` installed in the project environment
+  (`mamba install -n flood-nfip -c conda-forge duckdb-cli`).
 
 ---
 
@@ -326,7 +326,7 @@ Commit and push the changes from this step:
 ## Without the agent
 
 `scripts/01_ingest_bronze.sh` lands the same layers directly, using each
-config and `_aoi.yaml`. Run from the repo root with `mgis` active:
+config and `_aoi.yaml`. Run from the repo root with the project environment active:
 
 ```bash
 scripts/01_ingest_bronze.sh list                  # every layer, its config and method

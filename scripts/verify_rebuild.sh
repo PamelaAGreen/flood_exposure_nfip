@@ -6,7 +6,7 @@
 # build_all.sh --resume (nothing is downloaded), and compares the result
 # with this repo's lake and web/data.
 #
-# Usage (run from the repo root, with mgis active):
+# Usage (run from the repo root, with the project environment active):
 #   scripts/verify_rebuild.sh [--keep]
 #
 #   --keep   leave the scratch copy in place (it is deleted otherwise,
@@ -43,7 +43,7 @@ esac
 
 die() { echo "verify_rebuild: $1" >&2; exit 1; }
 for tool in git duckdb python3 tippecanoe-decode; do
-  command -v "$tool" > /dev/null || die "$tool is not on PATH (is mgis active?)"
+  command -v "$tool" > /dev/null || die "$tool is not on PATH (is the project environment active?)"
 done
 [[ -e data/catalog/groundwork.ducklake ]] || die "no lake here to compare with"
 compgen -G "data/bronze/*.parquet" > /dev/null || die "no bronze files to build from"

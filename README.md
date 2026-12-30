@@ -7,15 +7,9 @@ The first area is Rhode Island. It downloads public data every night, turns
 it into analysis-ready GeoParquet, catalogs it in a versioned data lake, and
 refuses to update the lake when the data breaks its promises.
 
-The pipeline is built two ways side by side:
-
-- **Agentic:** Claude Code in VS Code, guided by rules, skills and
-  prompts that live in this repo.
-- **Scripted:** plain shell scripts that do the same steps without an
-  agent.
-
-Use whichever suits you. Both read the same configs and write the same
-files.
+The pipeline runs from plain shell scripts. The rules, skills and prompts
+to build and run it with an AI agent are in the repo too, and are
+optional. Both read the same configs and write the same files.
 
 **The live map:** <https://pamelaagreen.github.io/flood_exposure_nfip/>
 (a static web map of Rhode Island flood exposure and flood insurance by town, built in step 10).
@@ -177,7 +171,7 @@ flood_exposure_nfip/
 ├── README.md                  ← this file
 ├── CLAUDE.md                  ← rules Claude Code loads in every session
 ├── rules/                     ← the rules CLAUDE.md imports
-├── .claude/skills/            ← agent skills, one folder per skill
+├── .claude/skills/            ← agent skills, one folder per skill (optional)
 ├── cards/                     ← reference cards (for example, GeoParquet settings)
 ├── configs/                   ← one YAML per data source, plus _aoi.yaml and _lake.yaml
 ├── contracts/                 ← one YAML contract per silver table
@@ -202,25 +196,55 @@ flood_exposure_nfip/
 ├── transform.sh               ← nightly step: run the transforms, skipping any whose inputs are unchanged
 ├── nightly_flow.py            ← the Prefect flow that runs the five steps (live scheduler)
 ├── run_nightly.sh             ← the cron version of the same run (fallback)
-├── environment.yml            ← the python environment
+├── environment.yml            ← the project environment (conda/mamba)
 └── .env.example               ← the API keys the pipeline needs, without values
 ```
 
-Not in git: `data/`, `logs/`, `cold_test/`, `.env`.
+Not in git: `data/`, `logs/`, `cold_test/`, `.env`, `.nightly_env`,
+`CLAUDE.local.md`.
 
 ## Setup (once)
 
-**1. The environment.** From the repo root (mamba example):
+### Requirements
+
+The "Tested with" column lists the versions the pipeline is tested with;
+other versions may work but have not been tried. It is tested on macOS. The
+scripts, the cron option included, are written to work on Linux too, but
+have not been run there.
+
+| Requirement | Tested with | Used for |
+|---|---|---|
+| Python | 3.14 | the Python scripts and the Prefect flow |
+| Python packages in [`environment.yml`](environment.yml) | as pinned there; Prefect 3.9 | the scripts import `duckdb` 1.5.3, `pyarrow`, `pyyaml`, `websockets` and `prefect` |
+| DuckDB command line (`duckdb`) | 1.5.6 | the lake, the transforms and the checks |
+| GDAL (`ogr2ogr`, `gdalinfo`, `gdal_translate`), with the Parquet driver | 3.12 | downloads and silver files |
+| tippecanoe (with `tippecanoe-decode` and `tile-join`) | 2.79 | the map tiles |
+| jq | 1.7 | reading API responses |
+| curl, unzip, shasum | any recent | downloads and file checks |
+| Google Chrome (optional) | any recent | `scripts/check_map.py` |
+| mermaid-cli (optional) | 12.2 | `scripts/export_diagram.sh` |
+
+### One way to set it up: conda/mamba
+
+From the repo root:
 
 ```bash
 mamba env create -f environment.yml
-mamba activate env
+mamba activate flood-nfip
 ```
 
-This installs Python, DuckDB (library and command line), GDAL and the
-Python packages, all from conda-forge, plus Prefect from pip.
+This creates the project environment (named in `environment.yml`) with
+Python, DuckDB, GDAL, tippecanoe, jq and the Python packages from
+conda-forge, plus Prefect from pip. `conda` takes the same commands.
 
-**2. The API key.** Copy `.env.example` to `.env` and fill in
+The same requirements can be installed other ways, for example Homebrew or
+apt for the command-line tools and pip for the Python packages. Those routes
+have not been tested here; check that GDAL has the Parquet driver, which
+some builds leave out (`ogrinfo --formats | grep -i parquet`).
+
+### Keys and the first build
+
+**1. The API key.** Copy `.env.example` to `.env` and fill in
 `USGS_API_KEY` (a free key from api.waterdata.usgs.gov). `.env` stays
 out of git.
 
@@ -228,13 +252,13 @@ Optional: `CENSUS_API_KEY` (a free key from
 api.census.gov/data/key_signup.html), used only by
 `scripts/check_sources.py`.
 
-**3. The DuckDB UI** (optional, for browsing the lake):
+**2. The DuckDB UI** (optional, for browsing the lake):
 
 ```bash
 duckdb -c "INSTALL ui;"
 ```
 
-**4. The first build,** from the repo root:
+**3. The first build,** from the repo root:
 
 ```bash
 scripts/build_all.sh
@@ -262,58 +286,10 @@ is about 1.5 GB).
   counts, so the contract gate may fail on a smaller area.
 - `web/js/config.js`: the subtitle and other text that names Rhode Island.
 
-## Two ways to work
+## Running the steps
 
-### With the agent (Claude Code in VS Code example)
-
-Open the repo in VS Code and start Claude Code. `CLAUDE.md` loads the
-project rules (run commands in the `env` environment, take the bounding
-box from `configs/_aoi.yaml`, measure areas and distances in
-`measure_crs`, land data raw, show a plan before acting and every command
-before running it). Skills are called by name, for example:
-
-```
-/05-run-the-gate
-```
-
-Each step's runbook lists the prompts in order, with what should happen
-after each one. Paste one at a time, and don't move on until the current
-one lands.
-
-### Which skills to run
-
-**Once, to set up:**
-
-- `04-stand-up-prefect`: install and start the Prefect server.
-- `03-set-up-ducklake`: create the lake catalog, after silver is built.
-- `04-schedule-with-prefect` or `04-schedule-with-cron`: the nightly run.
-  Choose one. Both `nightly_flow.py` and `run_nightly.sh` are already in
-  the repo.
-
-**Everyday workflow:**
-
-| Task | Skills |
-|---|---|
-| Add a source | `01-add-a-pipeline`, `01-run-a-pipeline`, `02-write-optimal-geoparquet` |
-| Contracts | `05-write-a-contract`, `05-run-the-gate` |
-| Lake tables | `03-refresh-a-table` |
-| Transforms | `07-dev-sandbox`, `07-add-a-transform` |
-| Nightly check | `04-check-last-night` |
-| Web map | `10-export-web-layers` |
-
-`07-dev-sandbox` runs `scripts/dev_transform.sh <transform.sql> [--keep]`,
-which also works by hand: it compares a changed transform with the live
-table without touching it.
-
-**Occasionally:** `03-time-travel` (snapshots and rollback),
-`06-draw-the-architecture`, `07-make-it-idempotent`, and for rasters
-`02-write-optimal-cog`, `02-write-optimal-zarr` and
-`09-write-a-raster-script`.
-
-### With the scripts
-
-Every step also works without the agent. Run from the repo root with
-`env` active:
+Run from the repo root, with the project environment (named in
+`environment.yml`) active or the requirements otherwise on your `PATH`:
 
 ```bash
 scripts/01_ingest_bronze.sh list                       # the layers it knows
@@ -354,18 +330,16 @@ good data.
 Choose **one**: Prefect or cron. Both lock `logs/nightly.lock`, so two runs
 never overlap, but with both on, the pipeline runs twice a night.
 
-### Prefect (what this repo uses, example with mamba)
+### Prefect (what this repo uses)
 
-Run history, retries and a web interface. Two terminals stay open:
+Run history, retries and a web interface. Two terminals stay open, each with
+the project environment active:
 
 ```bash
 # Terminal 1: the Prefect server (dashboard at http://localhost:4200)
-mamba activate env
 prefect server start
 
-# Terminal 2: the flow, waiting for 2 AM
-mamba activate env
-cd ~/Desktop/Career/Python/flood_exposure_nfip
+# Terminal 2: the flow, waiting for 2 AM (from the repo root)
 python3 nightly_flow.py
 ```
 
@@ -375,11 +349,10 @@ contracts take effect on the next run.
 
 ### Cron
 
-Nothing stays open; logs go to `logs/`. It runs at 2 AM on the Mac's clock.
+Nothing stays open; logs go to `logs/`. It runs at 2 AM on the machine's clock.
 
-1. Set `ENV_PREFIX` at the top of `run_nightly.sh` to your `env` folder
-   (`env env list` shows it).
-2. Stop the Prefect flow if it is running, then:
+1. Stop the Prefect flow if it is running.
+2. With the project environment active:
 
 ```bash
 scripts/04_pipeline_orchestration.sh cron-install   # add the line
@@ -387,15 +360,19 @@ scripts/04_pipeline_orchestration.sh cron-status    # show the crontab
 scripts/04_pipeline_orchestration.sh cron-remove    # take it out
 ```
 
-`run_nightly.sh` and `cron-install` are written for macOS (`lockf`,
-`caffeinate`).
+`cron-install` saves that shell's tool paths in `.nightly_env`, which
+`run_nightly.sh` reads, so nothing needs editing. Run it again if the tools
+move.
+
+On Linux, `run_nightly.sh` locks with `flock` instead of `lockf` and does
+not use `caffeinate`; that path has not been run on Linux.
 
 ### Each morning
 
-`/04-check-last-night` with the agent, or
-`scripts/04_pipeline_orchestration.sh check` without it. **DEGRADED** means
-some downloads failed and their last good files were kept; **SKIPPED** means
-the run did nothing because another one held the lock.
+`scripts/04_pipeline_orchestration.sh check`, or `/04-check-last-night` with
+an agent. **DEGRADED** means some downloads failed and their last good files
+were kept; **SKIPPED** means the run did nothing because another one held the
+lock.
 
 ### On macOS
 
@@ -404,6 +381,57 @@ the run did nothing because another one held the lock.
 - For a repo under Desktop or Documents, cron needs Full Disk Access: System
   Settings → Privacy & Security → Full Disk Access → **+** → ⌘⇧G →
   `/usr/sbin/cron`.
+
+## Working with an AI agent (optional)
+
+The pipeline runs without an agent. The skills in `.claude/skills` are
+written for Claude Code (in a terminal or in an editor such as VS Code), but
+they are Markdown that any agent can read. The project rules are in
+`CLAUDE.md` and `rules/`: run commands in the project environment, take the
+bounding box from `configs/_aoi.yaml`, measure areas and distances in
+`measure_crs`, land data raw, and show a plan before acting and every
+command before running it. If your environment has another name, say so in
+`CLAUDE.local.md`.
+
+In Claude Code, skills are called by name, for example:
+
+```
+/05-run-the-gate
+```
+
+Each step's runbook lists the prompts in order, with what should happen
+after each one. Paste one at a time, and don't move on until the current
+one lands.
+
+### Which skills to run
+
+**Once, to set up:**
+
+- `04-stand-up-prefect`: install and start the Prefect server.
+- `03-set-up-ducklake`: create the lake catalog, after silver is built.
+- `04-schedule-with-prefect` or `04-schedule-with-cron`: the nightly run.
+  Choose one. Both `nightly_flow.py` and `run_nightly.sh` are already in
+  the repo.
+
+**Everyday workflow:**
+
+| Task | Skills |
+|---|---|
+| Add a source | `01-add-a-pipeline`, `01-run-a-pipeline`, `02-write-optimal-geoparquet` |
+| Contracts | `05-write-a-contract`, `05-run-the-gate` |
+| Lake tables | `03-refresh-a-table` |
+| Transforms | `07-dev-sandbox`, `07-add-a-transform` |
+| Nightly check | `04-check-last-night` |
+| Web map | `10-export-web-layers` |
+
+`07-dev-sandbox` runs `scripts/dev_transform.sh <transform.sql> [--keep]`,
+which also works by hand: it compares a changed transform with the live
+table without touching it.
+
+**Occasionally:** `03-time-travel` (snapshots and rollback),
+`06-draw-the-architecture`, `07-make-it-idempotent`, and for rasters
+`02-write-optimal-cog`, `02-write-optimal-zarr` and
+`09-write-a-raster-script`.
 
 ## The data
 

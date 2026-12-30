@@ -19,7 +19,7 @@ and once:
   data files       every file in web/data/ and every data/ file config.js
                    names loads (JSON parses; PMTiles header reads)
 
-Usage (run from the repo root, with mgis active):
+Usage (run from the repo root, with the project environment active):
     python3 scripts/check_map.py [--town NAME]
 
 NAME is a town/city as the ranked list shows it; without it, the first in the

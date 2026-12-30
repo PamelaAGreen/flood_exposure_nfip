@@ -15,7 +15,7 @@
 # by minute (logs/run_YYYYMMDD_HHMM.log).
 # Captures go to data/_tmp/ (not the repo).
 #
-# Run from the repo root, with duckdb on your PATH (mgis active):
+# Run from the repo root, with duckdb on your PATH (project environment active):
 #   scripts/07_double_run.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."

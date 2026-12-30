@@ -15,21 +15,17 @@
 # logs/nightly.lock. A second run does nothing, notes it in logs/skipped.log
 # and exits 0.
 
-# ============================================================================
-# EDIT THIS for your machine: the folder of the mgis environment
-# (`mamba env list` shows it).
-ENV_PREFIX="/Users/pamelagreen/miniforge3/envs/mgis"
-# ============================================================================
-
 set -e
 cd "$(dirname "$0")"
 mkdir -p logs
 
-# Take the lock by running this script again under lockf (macOS), which holds
-# it until the run ends, however it ends. 75 = someone else has it.
+# Take the lock by running this script again under lockf (macOS) or flock
+# (Linux), which holds it until the run ends, however it ends. 75 = someone
+# else has it. Both use the same kind of lock as nightly_flow.py.
 if [ -z "${NIGHTLY_LOCKED:-}" ]; then
   rc=0
-  NIGHTLY_LOCKED=1 /usr/bin/lockf -s -k -t 0 logs/nightly.lock /bin/sh "./$(basename "$0")" || rc=$?
+  if [ -x /usr/bin/lockf ]; then LOCK_CMD="/usr/bin/lockf -s -k -t 0"; else LOCK_CMD="flock -n -E 75"; fi
+  NIGHTLY_LOCKED=1 $LOCK_CMD logs/nightly.lock /bin/sh "./$(basename "$0")" || rc=$?
   if [ "$rc" -eq 75 ]; then
     echo "$(date '+%Y-%m-%d %H:%M:%S')  another nightly run holds logs/nightly.lock; nothing was run." | tee -a logs/skipped.log
     exit 0
@@ -37,24 +33,29 @@ if [ -z "${NIGHTLY_LOCKED:-}" ]; then
   exit "$rc"
 fi
 
-# cron doesn't activate the mgis environment: put its tools first on PATH and
-# set what activation would set for GDAL and PROJ.
-# (Allowed exception to the CLAUDE.md rule about environment prefixes.)
-PATH="${ENV_PREFIX}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-GDAL_DATA="${ENV_PREFIX}/share/gdal"
-GDAL_DRIVER_PATH="${ENV_PREFIX}/lib/gdalplugins"
-PROJ_DATA="${ENV_PREFIX}/share/proj"
+# cron starts with a bare environment. scripts/04_pipeline_orchestration.sh
+# cron-install saves this machine's tool paths in .nightly_env (gitignored),
+# whatever the environment is called or however the tools were installed.
+# Without that file, a run by hand uses the shell it was started from.
+if [ -f .nightly_env ]; then . ./.nightly_env; fi
+PATH="$PATH:/usr/bin:/bin:/usr/sbin:/sbin"
 PROJ_NETWORK=ON
-export PATH GDAL_DATA GDAL_DRIVER_PATH PROJ_DATA PROJ_NETWORK
+export PATH PROJ_NETWORK
 
-# Keep the Mac from idle-sleeping until this script exits
-caffeinate -i -w $$ &
+# Keep a Mac from idle-sleeping until this script exits
+if command -v caffeinate > /dev/null; then caffeinate -i -w $$ & fi
 
 LOG="logs/run_$(date +%Y%m%d_%H%M).log"
 
 # Returns 0 (all good), 3 (partial ingest, everything else good) or 1
 run_steps() {
   echo "=== nightly run started $(date) ==="
+  for tool in duckdb ogr2ogr jq python3; do
+    command -v "$tool" > /dev/null || {
+      echo "$tool is not on PATH: activate the project environment, then run scripts/04_pipeline_orchestration.sh cron-install"
+      return 1
+    }
+  done
   ingest=0
   ./ingest.sh || ingest=$?
   if [ "$ingest" -ne 0 ] && [ "$ingest" -ne 3 ]; then return 1; fi

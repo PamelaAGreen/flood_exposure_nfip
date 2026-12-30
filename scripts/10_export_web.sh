@@ -37,7 +37,7 @@
 # round(x, 1)::DOUBLE, one decimal place (shares, percentages), in tiles and
 # in JSON. The JSON export keeps integers, and round: 0 gives BIGINT there.
 #
-# Usage (run from the repo root, with mgis active so duckdb and tippecanoe
+# Usage (run from the repo root, with the project environment active so duckdb and tippecanoe
 # are on your PATH):
 #   scripts/10_export_web.sh list | <layer> | all
 #
@@ -222,7 +222,7 @@ fi
 LAYER="$ARG"
 [[ "$LAYER" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "Bad layer name: $LAYER" >&2; exit 1; }
 
-command -v duckdb >/dev/null || { echo "duckdb not found on PATH (activate mgis)" >&2; exit 1; }
+command -v duckdb >/dev/null || { echo "duckdb not found on PATH (activate the project environment)" >&2; exit 1; }
 
 SOURCE="" FILTER="" TILE_LAYER="" CARD="" FORMAT="" OUT="" COLS="" ORDER_BY=""
 while IFS=$'\t' read -r k a b; do
@@ -253,7 +253,7 @@ case "$FORMAT" in
   *) echo "$LAYER: output format must be pmtiles or json, got $FORMAT" >&2; exit 1 ;;
 esac
 if [[ "$FORMAT" == "pmtiles" ]]; then
-  command -v tippecanoe >/dev/null || { echo "tippecanoe not found on PATH (activate mgis)" >&2; exit 1; }
+  command -v tippecanoe >/dev/null || { echo "tippecanoe not found on PATH (activate the project environment)" >&2; exit 1; }
   [[ "$TILE_LAYER" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "$LAYER: bad tile layer name: $TILE_LAYER" >&2; exit 1; }
   card_settings "$CARD"
   if [[ -n "$TOL_ID_COL" ]]; then

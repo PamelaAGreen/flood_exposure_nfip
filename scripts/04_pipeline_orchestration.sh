@@ -37,7 +37,9 @@
 #       Add the run_nightly.sh line to the crontab, keeping every other
 #       line. Default schedule: "0 2 * * *" (2:00 AM local). Does nothing
 #       if the line is already there. Refuses while a Prefect serve process
-#       (nightly_flow.py) for this repo is running.
+#       (nightly_flow.py) for this repo is running. Run it with the project
+#       environment active: it saves PATH and the GDAL and PROJ folders in
+#       .nightly_env for run_nightly.sh. Run it again if the tools move.
 #
 #   scripts/04_pipeline_orchestration.sh cron-remove
 #       Remove only the run_nightly.sh line, keeping every other line.
@@ -106,7 +108,11 @@ local_time() { python3 -I -c 'import sys, time; print(time.strftime("%Y-%m-%d %H
 serve_pids() {
   local pid cwd
   for pid in $(pgrep -f '[Pp]ython[^ ]* .*nightly_flow\.py' || true); do
-    cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    if [[ -e "/proc/$pid/cwd" ]]; then                       # Linux
+      cwd=$(readlink "/proc/$pid/cwd" || true)
+    else                                                     # macOS
+      cwd=$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')
+    fi
     if [[ -n "$cwd" && "$cwd" -ef "$REPO" ]]; then echo "$pid"; fi
   done
 }
@@ -115,7 +121,7 @@ case "$COMMAND" in
 
   check)
     for tool in jq curl python3; do
-      command -v "$tool" >/dev/null 2>&1 || { echo "$tool is needed for the morning check (activate mgis)" >&2; exit 1; }
+      command -v "$tool" >/dev/null 2>&1 || { echo "$tool is needed for the morning check (activate the project environment)" >&2; exit 1; }
     done
 
     # The flow's name, cron string and timezone live in nightly_flow.py;
@@ -280,6 +286,14 @@ PY
       echo "Choose one: stop that process (Ctrl-C in its terminal), then run cron-install again." >&2
       exit 1
     fi
+    for tool in duckdb ogr2ogr jq python3; do
+      command -v "$tool" >/dev/null 2>&1 || { echo "Not installed: $tool is not on PATH (activate the project environment first)" >&2; exit 1; }
+    done
+    # What cron needs from this shell; run_nightly.sh reads it
+    for name in PATH GDAL_DATA GDAL_DRIVER_PATH PROJ_DATA; do
+      if [[ -n "${!name:-}" ]]; then printf 'export %s=%q\n' "$name" "${!name}"; fi
+    done > .nightly_env
+    echo "Saved this shell's tool paths in .nightly_env"
     if crontab -l 2>/dev/null | grep -qF "$CRON_LINE_PATH"; then
       echo "Already installed:"
       crontab -l | grep -F "$CRON_LINE_PATH"

@@ -35,8 +35,8 @@ Used by this step (elsewhere in the repo):
   scripts they call, so it works the same by hand or on a schedule.
 - `run_nightly.sh` (repo root): rung one, the cron option, and the manual
   fallback when Prefect isn't running. Runs the five steps with a dated log in
-  `logs/`. The top of the file has the one line to edit for your machine
-  (`ENV_PREFIX`, the `mgis` folder).
+  `logs/`. It needs no editing: `cron-install` saves this machine's tool
+  paths in `.nightly_env`.
 - `nightly_flow.py` (repo root): rung two. A Prefect flow with one task
   per step script, retries, and a 2 AM New York schedule.
 - `scripts/04_pipeline_orchestration.sh`: the morning check and the cron
@@ -79,12 +79,10 @@ Mac's local time. Prefect uses UTC unless a timezone is given, which
 would have run the flow at 10 PM; the flow's schedule names
 `America/New_York`.
 
-**cron gets the `mgis` environment from `run_nightly.sh`.** cron doesn't
-activate it, so the script puts the `mgis` tools on `PATH` and sets
-`GDAL_DATA`, `GDAL_DRIVER_PATH`, `PROJ_DATA` and `PROJ_NETWORK`, as
-activation would, all from `ENV_PREFIX`. This is an allowed exception to the
-`CLAUDE.md` rule against writing environment prefixes into files, because
-this file exists to run outside a terminal.
+**cron gets the project environment from `.nightly_env`.** cron starts with a
+bare environment, so `cron-install` saves the `PATH` and the GDAL and PROJ
+folders of the shell it is run from, and `run_nightly.sh` reads them. It works
+whatever the environment is called, and the file stays out of git.
 
 **Retries on the Prefect tasks** (2 retries, 2 minutes apart) cover
 `optimize`, `refresh lake` and `transform`. They rescued an early test
@@ -136,12 +134,12 @@ attempts.
 
 ```bash
 # Terminal 1: the server (UI and run history)
-mamba activate mgis
+mamba activate flood-nfip   # the name in environment.yml
 prefect server start
 
 # Terminal 2: the flow, waiting for 2 AM
-mamba activate mgis
-cd ~/Desktop/Career/Python/flood_exposure_nfip
+mamba activate flood-nfip   # the name in environment.yml
+cd flood_exposure_nfip   # the repo root
 python3 nightly_flow.py
 ```
 

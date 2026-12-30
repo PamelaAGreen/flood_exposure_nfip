@@ -2,6 +2,8 @@
 /data/
 .DS_Store
 .env
+.nightly_env
+CLAUDE.local.md
 .vscode/
 cold_test/
 logs/

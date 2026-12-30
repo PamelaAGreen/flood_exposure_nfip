@@ -296,7 +296,7 @@ the push fails, stop and show me the error; don't retry or force.
 
 ## Without the agent
 
-From the repo root, with `mgis` active:
+From the repo root, with the project environment active:
 
 ```bash
 ./checks.sh                                         # run the gate against every contract

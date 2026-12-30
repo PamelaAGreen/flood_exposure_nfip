@@ -15,7 +15,7 @@ wait for my word.
 - Skills at `.claude/skills/07-make-it-idempotent/`, `07-add-a-transform/`
   and `07-dev-sandbox/`.
 - Steps 01 to 06 work: a gated nightly run, a cataloged lake.
-- The `mgis` environment active. Nothing here needs new installs.
+- The project environment active. Nothing here needs new installs.
 
 ---
 
@@ -206,7 +206,7 @@ I push from Source Control.
 
 ## Without the agent
 
-From the repo root, with `mgis` active:
+From the repo root, with the project environment active:
 
 ```bash
 ./transform.sh           # run every transform; skip those whose inputs are unchanged

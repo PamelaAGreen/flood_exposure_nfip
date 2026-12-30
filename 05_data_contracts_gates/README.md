@@ -114,7 +114,7 @@ any change to `nightly_flow.py`, restart the serve process in terminal 2
 terminal 1 doesn't need a restart. Changes to `checks.sh` or a contract
 take effect on the next run with no restart.
 
-By hand, from the repo root with `mgis` active:
+By hand, from the repo root with the project environment active:
 
 ```bash
 ./checks.sh

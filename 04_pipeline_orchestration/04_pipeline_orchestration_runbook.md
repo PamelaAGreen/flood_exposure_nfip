@@ -67,8 +67,8 @@ Nightly at 2 AM local. All three steps in order (ingest.sh,
 optimize.sh, refresh_lake.sh).
 
 Mac-specific things to handle:
-1. cron doesn't activate the mgis environment. In run_nightly.sh, put
-   the mgis tools on PATH (find the mgis bin folder and show me the
+1. cron doesn't activate the project environment. In run_nightly.sh, put
+   the project environment's tools on PATH (find the environment's bin folder and show me the
    path). This is an allowed exception to the CLAUDE.md rule about not
    writing environment prefixes into files.
 2. My repo is under ~/Desktop, which macOS protects. Tell me exactly
@@ -115,11 +115,11 @@ that logs/LAST_RUN_FAILED is gone.
 /04-stand-up-prefect
 ```
 
-**Should happen:** Prefect installed into `mgis` with pip, the profile's
+**Should happen:** Prefect installed into the project environment with pip, the profile's
 `PREFECT_API_URL` set, then the skill hands you the server command:
 
 ```bash
-mamba activate mgis
+mamba activate flood-nfip   # the name in environment.yml
 prefect server start
 ```
 
@@ -147,8 +147,8 @@ run_nightly.sh in the repo as the rung-one version.
 `--once` run, then you start serving in a second terminal:
 
 ```bash
-mamba activate mgis
-cd ~/Desktop/Career/Python/flood_exposure_nfip
+mamba activate flood-nfip   # the name in environment.yml
+cd flood_exposure_nfip   # the repo root
 python3 nightly_flow.py
 ```
 
