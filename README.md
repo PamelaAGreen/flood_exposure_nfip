@@ -202,7 +202,7 @@ flood_exposure_nfip/
 ├── transform.sh               ← nightly step: run the transforms, skipping any whose inputs are unchanged
 ├── nightly_flow.py            ← the Prefect flow that runs the five steps (live scheduler)
 ├── run_nightly.sh             ← the cron version of the same run (fallback)
-├── environment.yml            ← the mgis environment
+├── environment.yml            ← the python environment
 └── .env.example               ← the API keys the pipeline needs, without values
 ```
 
@@ -210,11 +210,11 @@ Not in git: `data/`, `logs/`, `cold_test/`, `.env`.
 
 ## Setup (once)
 
-**1. The environment.** From the repo root:
+**1. The environment.** From the repo root (mamba example):
 
 ```bash
 mamba env create -f environment.yml
-mamba activate mgis
+mamba activate env
 ```
 
 This installs Python, DuckDB (library and command line), GDAL and the
@@ -264,14 +264,13 @@ is about 1.5 GB).
 
 ## Two ways to work
 
-### With the agent (Claude Code in VS Code)
+### With the agent (Claude Code in VS Code example)
 
 Open the repo in VS Code and start Claude Code. `CLAUDE.md` loads the
-project rules (run commands in the `mgis` environment, take the bounding
+project rules (run commands in the `env` environment, take the bounding
 box from `configs/_aoi.yaml`, measure areas and distances in
 `measure_crs`, land data raw, show a plan before acting and every command
-before running it, no course weeks in commit messages). Skills are called
-by name, for example:
+before running it). Skills are called by name, for example:
 
 ```
 /05-run-the-gate
@@ -314,7 +313,7 @@ table without touching it.
 ### With the scripts
 
 Every step also works without the agent. Run from the repo root with
-`mgis` active:
+`env` active:
 
 ```bash
 scripts/01_ingest_bronze.sh list                       # the layers it knows
@@ -355,17 +354,17 @@ good data.
 Choose **one**: Prefect or cron. Both lock `logs/nightly.lock`, so two runs
 never overlap, but with both on, the pipeline runs twice a night.
 
-### Prefect (what this repo uses)
+### Prefect (what this repo uses, example with mamba)
 
 Run history, retries and a web interface. Two terminals stay open:
 
 ```bash
 # Terminal 1: the Prefect server (dashboard at http://localhost:4200)
-mamba activate mgis
+mamba activate env
 prefect server start
 
 # Terminal 2: the flow, waiting for 2 AM
-mamba activate mgis
+mamba activate env
 cd ~/Desktop/Career/Python/flood_exposure_nfip
 python3 nightly_flow.py
 ```
@@ -378,8 +377,8 @@ contracts take effect on the next run.
 
 Nothing stays open; logs go to `logs/`. It runs at 2 AM on the Mac's clock.
 
-1. Set `ENV_PREFIX` at the top of `run_nightly.sh` to your `mgis` folder
-   (`mamba env list` shows it).
+1. Set `ENV_PREFIX` at the top of `run_nightly.sh` to your `env` folder
+   (`env env list` shows it).
 2. Stop the Prefect flow if it is running, then:
 
 ```bash
