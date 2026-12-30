@@ -110,6 +110,22 @@ const CONFIG = {
   //                    while Imagery is chosen ({zoom} is maxzoom).
   //                    fillOpacity: the unit fill opacity while imagery is shown,
   //                    lower than choropleth.fillOpacity.
+  //   localImagery     optional, one per area: sharper imagery for close zooms,
+  //                    drawn above the USGS imagery while Imagery is chosen.
+  //                    Delete the whole entry for an area without a service.
+  //                      tiles        the service; jpgpng sends JPEG, and PNG
+  //                                   where it has no imagery, so that those
+  //                                   places stay transparent
+  //                      label        the radio button's name for Imagery
+  //                      source       what About calls it
+  //                      dates        when it was photographed, for About
+  //                      attribution  its credit line
+  //                      minzoom      shown from this map zoom
+  //                      maxzoom      the closest map zoom it is shown at
+  //                      usgsUntil    the USGS imagery stays fully shown
+  //                                   underneath up to this zoom, so there is
+  //                                   a picture while the local tiles load
+  //                      note         replaces imagery.note ({zoom} is minzoom)
   basemaps: {
     heading: 'Basemap',
     storageKey: 'floodmap.basemap',
@@ -139,6 +155,19 @@ const CONFIG = {
       attribution: 'Imagery: <a href="https://www.usgs.gov/core-science-systems/national-geospatial-program/national-map" target="_blank" rel="noopener noreferrer">USGS The National Map</a> (USDA, USGS orthoimagery)',
       note: 'Imagery shown up to zoom {zoom}; street map beyond',
       fillOpacity: 0.5,
+    },
+    // Rhode Island: RIGIS 2020 orthophotos, 6 inch
+    localImagery: {
+      tiles: ['https://maps.edc.uri.edu/rigis/rest/services/IMG/RI_202004_RGBI_6in_web/ImageServer/exportImage' +
+        '?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=jpgpng&f=image'],
+      label: 'Imagery (USGS; RIGIS close up)',
+      source: 'RIGIS 2020 orthophotos (6-inch)',
+      dates: 'April 29 to May 2, 2020',
+      attribution: 'University of Rhode Island Environmental Data Center and RIGIS, CC BY 4.0',
+      minzoom: 15,
+      maxzoom: 18,
+      usgsUntil: 17,
+      note: 'RIGIS 2020 imagery from zoom {zoom}',
     },
   },
 
@@ -637,7 +666,7 @@ const CONFIG = {
           '**Flood band:** select 100-year, 500-year or Additional risk under Selection (defined below).',
           '**Measure:** select a measure from the drop-down list, such as the percentage of buildings in the flood band, or claims paid per building.',
           '**Legend:** the map legend shows the measure’s units and classes. Hatched towns/cities have too few buildings or policies for the measure to be meaningful; their counts remain in the town/city details. Town/city shading fades out with zoom so buildings are visible underneath.',
-          '**Home button:** the house under the zoom buttons returns the map to the whole area.',
+          '**Home button:** the house under the zoom buttons closes the selected town/city, goes back to the street map and returns to the whole area.',
           '**Ranked list:** towns and cities ranked by the selected measure, from highest to lowest. Selecting a name from the list, or a town/city on the map, zooms to it and opens its details.',
           '**Town/city details:** a table with Exposure, Insurance and Claims tabs for the selected town/city.',
           '**Timeline:** an interactive graph under the map, for the state or the selected town/city. Pointing at a year lists its flood events; clicking pins the pop-out.',
@@ -711,7 +740,7 @@ const CONFIG = {
           '**River levels:** [USGS Water Data](https://api.waterdata.usgs.gov): 15-minute gage height readings and annual peaks, used to assign river flood categories.',
           '**Tide levels and coastal flood thresholds:** [NOAA Tides and Currents](https://tidesandcurrents.noaa.gov/).',
           '**Towns and cities:** US Census Bureau [cartographic boundary](https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html) county subdivisions. They are simplified and clipped to the shoreline, so they are for display, not measurement.',
-          '**Imagery basemap:** [USGS Imagery Only](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer), The National Map. Shown up to zoom 16, then the street map takes over.',
+          '**Imagery basemap:** [USGS Imagery Only](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer), The National Map. {imagery_close}',
           '**Street basemap:** [OpenFreeMap](https://openfreemap.org), [OpenMapTiles](https://openmaptiles.org) and [OpenStreetMap](https://www.openstreetmap.org/copyright).',
         ] },
         'All data are downloaded, processed and exported by the pipeline code. Sources that change often are checked nightly; sources published as occasional releases (National Structure Inventory, USA Structures, Census boundaries) are re-run when a new release is published. Map data files are exported after the pipeline’s checks pass, so they can be slightly older than the sources.',

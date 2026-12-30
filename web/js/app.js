@@ -99,7 +99,14 @@
       const pct = Math.round(o.newest_pct);
       return (pct >= 100 ? O.all : O.some.replace('{pct}', String(pct))).replace('{year}', String(o.newest_year));
     };
+    // About's imagery line: what takes over past the USGS imagery
+    const close = C.basemaps.localImagery;
     return {
+      imagery_close: close
+        ? 'From zoom ' + close.minzoom + ', ' + close.source + ', photographed ' + close.dates + ' (' +
+          close.attribution + '), is drawn over it, so newer buildings are missing from that view. Where it has ' +
+          'no imagery, the USGS imagery shows up to zoom ' + close.usgsUntil + ', then the street map takes over.'
+        : 'Shown up to zoom ' + C.basemaps.imagery.maxzoom + ', then the street map takes over.',
       imagery_note: imageryNote(),
       gauge_sparse: n && n.sparse_place
         ? G.sparse.replace('{place}', n.sparse_place).replace('{year}', String(n.sparse_readings_from)) : G.sparsePlain,
@@ -121,7 +128,7 @@
   }
   const fill = (text) => {
     const t = tokens();
-    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|damage_zero_clause|no_total|name_agree_pct|name_near_agree_pct|gauge_sparse|gauge_nos|imagery_note)\}/g, (_, k) => t[k]);
+    return text.replace(/\{(ref_date|first_date|since_year|since|unit|units|Unit|Units|damage_missing_pct|damage_zero|damage_zero_clause|no_total|name_agree_pct|name_near_agree_pct|gauge_sparse|gauge_nos|imagery_note|imagery_close)\}/g, (_, k) => t[k]);
   };
 
   const bandById = (id) => C.bands.find((b) => b.id === id);
@@ -297,8 +304,14 @@
         btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
           '<path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" ' +
           'd="M3 11 12 3.5 21 11M5.5 9.5V20h13V9.5M10 20v-6h4v6"/></svg>';
-        btn.addEventListener('click', () => m.fitBounds(bounds,
-          { padding: C.map.fitPadding, bearing: 0, pitch: 0, duration: 400 }));
+        btn.addEventListener('click', () => {
+          // Close the selected unit (back to the ranked list), and drop the
+          // space a phone's sheet took from the map before fitting
+          clearTown();
+          resetBasemap();
+          m.setPadding({ top: 0, right: 0, bottom: 0, left: 0 });
+          m.fitBounds(bounds, { padding: C.map.fitPadding, bearing: 0, pitch: 0, duration: 400 });
+        });
         box.appendChild(btn);
         return box;
       },
@@ -835,7 +848,8 @@
         try { localStorage.setItem(BM.storageKey, opt.id); } catch (e) { /* not remembered */ }
         applyBasemap();
       });
-      label.append(input, el('span', null, opt.label));
+      const name = opt.id === 'imagery' && BM.localImagery ? BM.localImagery.label : opt.label;
+      label.append(input, el('span', null, name));
       box.appendChild(label);
       // The detail switch belongs to the street basemap: right under it
       if (opt.id === 'street') {
@@ -853,12 +867,26 @@
     }
   }
 
+  // Back to the street map, with detailed streets following the zoom again
+  function resetBasemap() {
+    state.basemap = 'street';
+    try { localStorage.setItem(BM.storageKey, state.basemap); } catch (e) { /* not remembered */ }
+    document.querySelector('input[name="basemap"][value="street"]').checked = true;
+    state.detail = map.getZoom() >= BM.detailZoom;
+    applyBasemap();
+  }
+
   // The imagery layer sits just below the Liberty style's first road layer:
   // its land and water fills (and the park outlines and river lines among them)
   // are underneath, its roads, boundaries and labels on top. It fades out
   // between maxzoom and fadeToZoom; the Liberty style underneath shows through.
-  function addImagery() {
+  function addImagery(bounds) {
     const im = BM.imagery;
+    const local = BM.localImagery;
+    // The USGS layer fades out past its sharpest zoom; under local imagery it
+    // stays longer, to show while those tiles load
+    const fadeFrom = local ? local.usgsUntil : im.maxzoom;
+    const fadeTo = fadeFrom + (im.fadeToZoom - im.maxzoom);
     map.addSource('imagery', {
       type: 'raster', tiles: im.tiles, tileSize: im.tileSize, maxzoom: im.maxzoom, attribution: im.attribution,
     });
@@ -868,13 +896,30 @@
     map.addLayer({
       id: 'imagery', type: 'raster', source: 'imagery',
       layout: { visibility: 'none' },
-      paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], im.maxzoom, 1, im.fadeToZoom, 0] },
+      paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], fadeFrom, 1, fadeTo, 0] },
     }, firstRoad.id);
+
+    // The area's own imagery, if it has one: above the USGS layer, asked for
+    // only inside the area's extent. The config's zooms are map zooms; 256 px
+    // tiles are one tile level deeper than the map zoom.
+    if (local) {
+      map.addSource('imagery-local', {
+        type: 'raster', tiles: local.tiles, tileSize: 256, bounds,
+        minzoom: local.minzoom, maxzoom: local.maxzoom + 1, attribution: local.attribution,
+      });
+      const layer = {
+        id: 'imagery-local', type: 'raster', source: 'imagery-local',
+        minzoom: local.minzoom, layout: { visibility: 'none' },
+      };
+      // A layer's maxzoom is where it stops showing: none needed at the map's own
+      if (local.maxzoom < C.map.maxZoom) layer.maxzoom = local.maxzoom;
+      map.addLayer(layer, firstRoad.id);
+    }
 
     noteEl = document.createElement('div');
     noteEl.className = 'map-note';
     noteEl.hidden = true;
-    noteEl.textContent = im.note.replace('{zoom}', im.maxzoom);
+    noteEl.textContent = local ? local.note.replace('{zoom}', local.minzoom) : im.note.replace('{zoom}', im.maxzoom);
     map.getContainer().appendChild(noteEl);
   }
 
@@ -919,7 +964,9 @@
     const check = $('basemap-detail');
     check.checked = imagery || state.detail;
     check.disabled = imagery;
-    map.setLayoutProperty('imagery', 'visibility', imagery ? 'visible' : 'none');
+    for (const id of ['imagery', 'imagery-local']) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', imagery ? 'visible' : 'none');
+    }
     noteEl.hidden = !imagery;
     const f = C.choropleth.fade;
     const full = imagery ? BM.imagery.fillOpacity : C.choropleth.fillOpacity;
@@ -1447,7 +1494,16 @@
     // The panel can change the map's size (phone layout, collapsing the panel)
     new ResizeObserver(() => map.resize()).observe($('map'));
 
-    map.on('error', (e) => showError('Map error: ' + ((e.error && e.error.message) || 'unknown'), e.error));
+    map.on('error', (e) => {
+      // The area's own imagery is optional and on someone else's server: a tile
+      // that fails is only logged, and the USGS imagery stays shown underneath
+      if (e.sourceId === 'imagery-local') {
+        console.warn('Local imagery did not load: ' + ((e.error && e.error.message) || 'unknown'));
+        if (map.getLayer('imagery')) map.setPaintProperty('imagery', 'raster-opacity', 1);
+        return;
+      }
+      showError('Map error: ' + ((e.error && e.error.message) || 'unknown'), e.error);
+    });
 
     // The records not placed in a town: a failure is shown, and the map goes on.
     // The dates in the file label the policy and claims text, so the texts that
@@ -1495,7 +1551,7 @@
     towns = await townsReady;
     aoiName = await nameReady;
 
-    addImagery();
+    addImagery([homeHeader.minLon, homeHeader.minLat, homeHeader.maxLon, homeHeader.maxLat]);
     addMapLayers(urls);
     followZoom();
     map.on('zoom', followZoom);

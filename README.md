@@ -284,7 +284,12 @@ is about 1.5 GB).
   stops if a row names a town that isn't in your area.
 - `contracts/`: the row floors (`min_rows`) were set from Rhode Island's
   counts, so the contract gate may fail on a smaller area.
-- `web/js/config.js`: the subtitle and other text that names Rhode Island.
+- `web/js/config.js`: the subtitle and other text that names Rhode Island,
+  and `localImagery` under `basemaps`. That optional entry adds the area's own
+  imagery at close zooms (service address, label, dates, attribution, minimum
+  and maximum zoom); Rhode Island's is RIGIS 2020, photographed April 29 to
+  May 2, 2020. Point it at your area's service, or delete it to use the USGS
+  imagery only.
 
 ## Running the steps
 
